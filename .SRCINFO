@@ -1,6 +1,6 @@
 pkgbase = taptype
 	pkgdesc = Terminal typing dojo (LEARN) & minimal speed test (PRACTICE) with zero runtime bloat
-	pkgver = 1.1.0
+	pkgver = 1.2.0
 	pkgrel = 1
 	url = https://github.com/rhymezip/TapType
 	arch = any
@@ -10,7 +10,7 @@ pkgbase = taptype
 	makedepends = python-hatchling
 	makedepends = python-wheel
 	depends = python
-	source = taptype-1.1.0.tar.gz::https://github.com/rhymezip/TapType/archive/refs/tags/v1.1.0.tar.gz
+	source = taptype-1.2.0.tar.gz::https://github.com/rhymezip/TapType/archive/refs/tags/v1.2.0.tar.gz
 	sha256sums = SKIP
 
 pkgname = taptype

@@ -2,7 +2,7 @@
 
 All notable changes to `taptype` are documented in this file.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-05
 
 ### Added
 - JSON content pack architecture (taptype/packs.py) separating Practice vocabularies and Dojo curricula from Python code, with built-in packs under taptype/data/ and automatic user pack discovery/override in ~/.config/taptype/packs/ (overridable via TAPTYPE_PACKS_DIR).
