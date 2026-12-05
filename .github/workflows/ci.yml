@@ -27,7 +27,7 @@ jobs:
         run: python -m pip install -e ".[dev]"
 
       - name: Lint
-        run: ruff check main.py taptype tests packaging/update_packaging.py
+        run: ruff check main.py taptype tests
 
       - name: Typecheck
         run: mypy main.py taptype

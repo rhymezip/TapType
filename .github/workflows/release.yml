@@ -57,7 +57,7 @@ jobs:
 
       - name: Lint, typecheck, and test
         run: |
-          ruff check main.py taptype tests packaging/update_packaging.py
+          ruff check main.py taptype tests
           mypy main.py taptype
           pytest
 
@@ -82,12 +82,49 @@ jobs:
             fi
           fi
 
-          python packaging/update_packaging.py \
-            --version "$VERSION" \
-            --pypi-sha256 "$PYPI_SHA256" \
-            --github-sha256 "$GITHUB_SHA256" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --out-dir packaging-out
+          mkdir -p packaging-out
+          VERSION="$VERSION" PYPI_SHA256="$PYPI_SHA256" GITHUB_SHA256="$GITHUB_SHA256" \
+            python - <<'EOF'
+          import os, re
+          from pathlib import Path
+
+          ver = os.environ["VERSION"]
+          pypi_sha = os.environ["PYPI_SHA256"]
+          gh_sha = os.environ["GITHUB_SHA256"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          repo_name = repo.split("/")[-1]
+          out = Path("packaging-out")
+
+          rb = Path("taptype.rb").read_text(encoding="utf-8")
+          rb = re.sub(r'homepage ".*?"', f'homepage "https://github.com/{repo}"', rb)
+          rb = re.sub(
+              r'url ".*?"',
+              f'url "https://files.pythonhosted.org/packages/source/t/taptype/taptype-{ver}.tar.gz"',
+              rb,
+          )
+          rb = re.sub(r'sha256 ".*?"', f'sha256 "{pypi_sha}"', rb)
+          (out / "taptype.rb").write_text(rb, encoding="utf-8")
+
+          pb = Path("PKGBUILD").read_text(encoding="utf-8")
+          pb = re.sub(r"^pkgver=.*$", f"pkgver={ver}", pb, flags=re.M)
+          pb = re.sub(r"^url=.*$", f'url="https://github.com/{repo}"', pb, flags=re.M)
+          pb = re.sub(r"^sha256sums=.*$", f"sha256sums=('{gh_sha}')", pb, flags=re.M)
+          pb = re.sub(r'https://github\.com/[^/]+/[^/]+/archive', f'https://github.com/{repo}/archive', pb)
+          pb = re.sub(r'cd "[^"]+-\$pkgver"', f'cd "{repo_name}-$pkgver"', pb)
+          (out / "PKGBUILD").write_text(pb, encoding="utf-8")
+
+          si = Path(".SRCINFO").read_text(encoding="utf-8")
+          si = re.sub(r"^\tpkgver = .*$", f"\tpkgver = {ver}", si, flags=re.M)
+          si = re.sub(r"^\turl = .*$", f"\turl = https://github.com/{repo}", si, flags=re.M)
+          si = re.sub(
+              r"^\tsource = .*$",
+              f"\tsource = taptype-{ver}.tar.gz::https://github.com/{repo}/archive/refs/tags/v{ver}.tar.gz",
+              si,
+              flags=re.M,
+          )
+          si = re.sub(r"^\tsha256sums = .*$", f"\tsha256sums = {gh_sha}", si, flags=re.M)
+          (out / ".SRCINFO").write_text(si, encoding="utf-8")
+          EOF
 
       - name: Upload dist artifacts
         uses: actions/upload-artifact@v4
@@ -125,9 +162,9 @@ jobs:
           files: |
             dist/*.whl
             dist/*.tar.gz
-            packaging-out/homebrew/taptype.rb
-            packaging-out/aur/PKGBUILD
-            packaging-out/aur/.SRCINFO
+            packaging-out/taptype.rb
+            packaging-out/PKGBUILD
+            packaging-out/.SRCINFO
 
   publish-pypi:
     needs: build-and-verify
@@ -172,7 +209,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p homebrew-tap/Formula
-          cp packaging-out/homebrew/taptype.rb homebrew-tap/Formula/taptype.rb
+          cp packaging-out/taptype.rb homebrew-tap/Formula/taptype.rb
           cd homebrew-tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -212,8 +249,8 @@ jobs:
           GIT_SSH_COMMAND="ssh -i ~/.ssh/id_aur -o IdentitiesOnly=yes" \
             git clone ssh://aur@aur.archlinux.org/taptype.git aur-repo
 
-          cp packaging-out/aur/PKGBUILD aur-repo/PKGBUILD
-          cp packaging-out/aur/.SRCINFO aur-repo/.SRCINFO
+          cp packaging-out/PKGBUILD aur-repo/PKGBUILD
+          cp packaging-out/.SRCINFO aur-repo/.SRCINFO
           cd aur-repo
           git config user.name "${AUR_USERNAME}"
           git config user.email "${AUR_EMAIL}"

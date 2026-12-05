@@ -12,7 +12,7 @@ All notable changes to `taptype` are documented in this file.
 - Unicode and printable symbol typing support via charset-aware token cleaning (ascii_alpha, unicode_alpha, printable) and get_wch()-based key reading (read_key) that avoids collisions with curses special keys.
 - Comprehensive test coverage in tests/test_packs.py and tests/test_pack_builder.py.
 - Console script entry point (taptype = taptype.cli:main) in pyproject.toml for direct CLI installation via pip, Homebrew, and AUR.
-- Packaging templates and generator script under packaging/ for Homebrew (taptype.rb), Arch Linux AUR (PKGBUILD and .SRCINFO), and release setup guide (packaging/README.md).
+- Homebrew formula (taptype.rb) and Arch Linux AUR packaging files (PKGBUILD and .SRCINFO) in the project root.
 - Automated GitHub Actions release workflow (.github/workflows/release.yml) for version verification, wheel/sdist builds, GitHub Releases, PyPI publishing (Trusted Publishing OIDC), Homebrew tap updates, and a ready-to-enable AUR publish job (disabled by default while AUR membership is pending).
 
 ### Changed
