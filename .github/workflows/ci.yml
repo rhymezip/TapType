@@ -27,7 +27,7 @@ jobs:
         run: python -m pip install -e ".[dev]"
 
       - name: Lint
-        run: ruff check main.py taptype tests
+        run: ruff check main.py taptype tests packaging/update_packaging.py
 
       - name: Typecheck
         run: mypy main.py taptype
@@ -40,3 +40,13 @@ jobs:
           python main.py --version
           python main.py --help
           python -m taptype --version
+          taptype --version
+          taptype pack list
+
+      - name: Verify wheel and sdist build
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check dist/*
+          python -c "import glob, zipfile; z = zipfile.ZipFile(glob.glob('dist/*.whl')[0]); names = set(z.namelist()); assert 'taptype/data/dojo/default.json' in names; assert any(n.startswith('taptype/assets/sounds/') for n in names)"

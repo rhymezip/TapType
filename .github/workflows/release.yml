@@ -1,0 +1,226 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, verify, and generate packaging artifacts without publishing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build and verification tools
+        run: python -m pip install -e ".[dev]" build twine
+
+      - name: Verify package version metadata
+        id: meta
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import os, tomllib
+          from pathlib import Path
+          import taptype
+
+          meta = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          pkg_ver = meta["project"]["version"]
+          assert pkg_ver == taptype.__version__, (
+              f"Version mismatch: pyproject.toml={pkg_ver!r} != taptype.__version__={taptype.__version__!r}"
+          )
+          ref_name = os.environ.get("GITHUB_REF_NAME", "")
+          if os.environ.get("GITHUB_REF_TYPE") == "tag" and ref_name.startswith("v"):
+              tag_ver = ref_name[1:]
+              assert tag_ver == pkg_ver, f"Tag {ref_name!r} does not match pyproject.toml version {pkg_ver!r}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"version={pkg_ver}\n")
+          print(f"Verified release version: {pkg_ver}")
+          EOF
+
+      - name: Lint, typecheck, and test
+        run: |
+          ruff check main.py taptype tests packaging/update_packaging.py
+          mypy main.py taptype
+          pytest
+
+      - name: Build wheel and sdist
+        run: |
+          python -m build
+          twine check dist/*
+          python -c "import glob, zipfile; z = zipfile.ZipFile(glob.glob('dist/*.whl')[0]); names = set(z.namelist()); assert 'taptype/data/dojo/default.json' in names; assert any(n.startswith('taptype/assets/sounds/') for n in names)"
+
+      - name: Generate Homebrew and AUR packaging files
+        shell: bash
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          SDIST=$(ls dist/taptype-*.tar.gz | head -n 1)
+          PYPI_SHA256=$(sha256sum "$SDIST" | awk '{print $1}')
+
+          GITHUB_SHA256="SKIP"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            ARCHIVE_URL="https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/v${VERSION}.tar.gz"
+            if curl -fsSL "$ARCHIVE_URL" -o /tmp/github-tag.tar.gz; then
+              GITHUB_SHA256=$(sha256sum /tmp/github-tag.tar.gz | awk '{print $1}')
+            fi
+          fi
+
+          python packaging/update_packaging.py \
+            --version "$VERSION" \
+            --pypi-sha256 "$PYPI_SHA256" \
+            --github-sha256 "$GITHUB_SHA256" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --out-dir packaging-out
+
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Upload packaging artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: packaging-out
+          path: packaging-out/
+
+  github-release:
+    needs: build-and-verify
+    if: startsWith(github.ref, 'refs/tags/v') && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packaging-out
+          path: packaging-out
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.whl
+            dist/*.tar.gz
+            packaging-out/homebrew/taptype.rb
+            packaging-out/aur/PKGBUILD
+            packaging-out/aur/.SRCINFO
+
+  publish-pypi:
+    needs: build-and-verify
+    if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release') && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/taptype
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Publish distribution to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        # Uses PyPI Trusted Publishing (OIDC) by default.
+        # To use an API token instead, uncomment the `with:` block below:
+        # with:
+        #   password: ${{ secrets.PYPI_API_TOKEN }}
+
+  publish-homebrew:
+    needs: [build-and-verify, publish-pypi]
+    if: vars.HOMEBREW_TAP_REPO != '' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packaging-out
+          path: packaging-out
+
+      - name: Checkout Homebrew tap repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.HOMEBREW_TAP_REPO }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - name: Update Homebrew formula
+        shell: bash
+        run: |
+          mkdir -p homebrew-tap/Formula
+          cp packaging-out/homebrew/taptype.rb homebrew-tap/Formula/taptype.rb
+          cd homebrew-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet Formula/taptype.rb || [ -n "$(git status --porcelain Formula/taptype.rb)" ]; then
+            git add Formula/taptype.rb
+            git commit -m "taptype ${{ needs.build-and-verify.outputs.version }}"
+            git push
+          else
+            echo "Homebrew formula already up to date."
+          fi
+
+  publish-aur:
+    needs: [build-and-verify, github-release]
+    # AUR publishing is disabled while AUR membership is pending.
+    # Once ready, remove `false &&` below and set AUR_ENABLED=true plus AUR secrets.
+    if: false && vars.AUR_ENABLED == 'true' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packaging-out
+          path: packaging-out
+
+      - name: Push PKGBUILD and .SRCINFO to AUR
+        shell: bash
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_USERNAME: ${{ secrets.AUR_USERNAME }}
+          AUR_EMAIL: ${{ secrets.AUR_EMAIL }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf "%s\n" "$AUR_SSH_PRIVATE_KEY" > ~/.ssh/id_aur
+          chmod 600 ~/.ssh/id_aur
+          ssh-keyscan -H aur.archlinux.org >> ~/.ssh/known_hosts
+
+          GIT_SSH_COMMAND="ssh -i ~/.ssh/id_aur -o IdentitiesOnly=yes" \
+            git clone ssh://aur@aur.archlinux.org/taptype.git aur-repo
+
+          cp packaging-out/aur/PKGBUILD aur-repo/PKGBUILD
+          cp packaging-out/aur/.SRCINFO aur-repo/.SRCINFO
+          cd aur-repo
+          git config user.name "${AUR_USERNAME}"
+          git config user.email "${AUR_EMAIL}"
+          if ! git diff --quiet || [ -n "$(git status --porcelain)" ]; then
+            git add PKGBUILD .SRCINFO
+            git commit -m "Update taptype to ${{ needs.build-and-verify.outputs.version }}"
+            GIT_SSH_COMMAND="ssh -i ~/.ssh/id_aur -o IdentitiesOnly=yes" git push
+          else
+            echo "AUR package already up to date."
+          fi
