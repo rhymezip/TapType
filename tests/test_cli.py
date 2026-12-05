@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import curses
 import io
+import locale
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -346,3 +348,172 @@ class CliTests(unittest.TestCase):
             wide_text = "".join(t for _, _, t in wide_scr.writes)
             self.assertIn(expected_wide, wide_text)
             self.assertIn(f"{len(sub.words)} {sub.label} pool", wide_text)
+
+    def _create_mock_taptype_files(self, home: Path, tmp: Path) -> dict[str, Path]:
+        cache_dir = home / ".cache" / "taptype"
+        cache_dir.mkdir(parents=True)
+        (cache_dir / "click.wav").write_bytes(b"RIFF")
+
+        temp_click = tmp / "taptype_click.wav"
+        temp_click.write_bytes(b"RIFF")
+
+        temp_sounds = tmp / "taptype_sounds"
+        temp_sounds.mkdir()
+        (temp_sounds / "key.wav").write_bytes(b"RIFF")
+
+        config_dir = home / ".config" / "taptype"
+        packs_dir = config_dir / "packs"
+        packs_dir.mkdir(parents=True)
+        progress_file = config_dir / "progress.json"
+        progress_file.write_text('{"version": 1, "stages": {}}', encoding="utf-8")
+        custom_pack = packs_dir / "custom.json"
+        custom_pack.write_text("{}", encoding="utf-8")
+
+        return {
+            "cache_dir": cache_dir,
+            "temp_click": temp_click,
+            "temp_sounds": temp_sounds,
+            "config_dir": config_dir,
+            "progress_file": progress_file,
+            "custom_pack": custom_pack,
+        }
+
+    def test_clean_default_only_removes_cache_and_temp(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            home = root / "home"
+            tmp = root / "tmp"
+            home.mkdir()
+            tmp.mkdir()
+            paths = self._create_mock_taptype_files(home, tmp)
+
+            buf = io.StringIO()
+            with patch("pathlib.Path.home", return_value=home), patch(
+                "tempfile.gettempdir", return_value=str(tmp)
+            ), redirect_stdout(buf):
+                rc = main(["clean"])
+
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            self.assertIn(f"Removed: {paths['cache_dir']}", out)
+            self.assertIn(f"Removed: {paths['temp_click']}", out)
+            self.assertIn(f"Removed: {paths['temp_sounds']}", out)
+            self.assertFalse(paths["cache_dir"].exists())
+            self.assertFalse(paths["temp_click"].exists())
+            self.assertFalse(paths["temp_sounds"].exists())
+            # Progress and custom packs must NOT be removed by default
+            self.assertTrue(paths["progress_file"].exists())
+            self.assertTrue(paths["custom_pack"].exists())
+
+    def test_clean_progress_removes_cache_temp_and_progress_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            home = root / "home"
+            tmp = root / "tmp"
+            home.mkdir()
+            tmp.mkdir()
+            paths = self._create_mock_taptype_files(home, tmp)
+
+            buf = io.StringIO()
+            with patch("pathlib.Path.home", return_value=home), patch(
+                "tempfile.gettempdir", return_value=str(tmp)
+            ), redirect_stdout(buf):
+                rc = main(["clean", "--progress"])
+
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            self.assertIn(f"Removed: {paths['progress_file']}", out)
+            self.assertFalse(paths["cache_dir"].exists())
+            self.assertFalse(paths["progress_file"].exists())
+            self.assertTrue(paths["custom_pack"].exists())
+
+    def test_clean_all_and_external_packs_guard(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            home = root / "home"
+            tmp = root / "tmp"
+            external_packs = root / "external_packs"
+            home.mkdir()
+            tmp.mkdir()
+            external_packs.mkdir()
+            ext_pack_file = external_packs / "my_pack.json"
+            ext_pack_file.write_text("{}", encoding="utf-8")
+            paths = self._create_mock_taptype_files(home, tmp)
+
+            buf = io.StringIO()
+            with patch("pathlib.Path.home", return_value=home), patch(
+                "tempfile.gettempdir", return_value=str(tmp)
+            ), patch.dict(
+                os.environ, {"TAPTYPE_PACKS_DIR": str(external_packs)}
+            ), redirect_stdout(buf):
+                rc = main(["clean", "--all"])
+
+            self.assertEqual(rc, 0)
+            out = buf.getvalue()
+            self.assertIn(f"Removed: {paths['config_dir']}", out)
+            self.assertIn("TAPTYPE_PACKS_DIR", out)
+            self.assertFalse(paths["config_dir"].exists())
+            self.assertFalse(paths["cache_dir"].exists())
+            # External TAPTYPE_PACKS_DIR must remain untouched
+            self.assertTrue(ext_pack_file.exists())
+
+    def test_clean_dry_run_and_already_clean(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            home = root / "home"
+            tmp = root / "tmp"
+            home.mkdir()
+            tmp.mkdir()
+            paths = self._create_mock_taptype_files(home, tmp)
+
+            dry_buf = io.StringIO()
+            with patch("pathlib.Path.home", return_value=home), patch(
+                "tempfile.gettempdir", return_value=str(tmp)
+            ), redirect_stdout(dry_buf):
+                rc_dry = main(["clean", "--all", "--dry-run"])
+
+            self.assertEqual(rc_dry, 0)
+            dry_out = dry_buf.getvalue()
+            self.assertIn(f"Would remove: {paths['cache_dir']}", dry_out)
+            self.assertIn(f"Would remove: {paths['config_dir']}", dry_out)
+            self.assertTrue(paths["cache_dir"].exists())
+            self.assertTrue(paths["config_dir"].exists())
+
+            # Remove everything, then verify already-clean output
+            with patch("pathlib.Path.home", return_value=home), patch(
+                "tempfile.gettempdir", return_value=str(tmp)
+            ), redirect_stdout(io.StringIO()):
+                main(["clean", "--all"])
+
+            empty_buf = io.StringIO()
+            with patch("pathlib.Path.home", return_value=home), patch(
+                "tempfile.gettempdir", return_value=str(tmp)
+            ), redirect_stdout(empty_buf):
+                rc_empty = main(["clean", "--all"])
+
+            self.assertEqual(rc_empty, 0)
+            self.assertIn("Already clean", empty_buf.getvalue())
+
+    def test_clean_help_and_locale_error_handling(self) -> None:
+        help_buf = io.StringIO()
+        with redirect_stdout(help_buf), self.assertRaises(SystemExit) as ctx:
+            main(["clean", "--help"])
+        self.assertEqual(ctx.exception.code, 0)
+        self.assertIn("--progress", help_buf.getvalue())
+        self.assertIn("--all", help_buf.getvalue())
+        self.assertIn("--dry-run", help_buf.getvalue())
+
+        main_help_buf = io.StringIO()
+        with redirect_stdout(main_help_buf), self.assertRaises(SystemExit) as ctx2:
+            main(["--help"])
+        self.assertEqual(ctx2.exception.code, 0)
+        self.assertIn("taptype clean --help", main_help_buf.getvalue())
+
+        with patch(
+            "taptype.cli.locale.setlocale", side_effect=locale.Error("unsupported")
+        ), patch("taptype.app.curses.wrapper") as mock_wrapper, patch(
+            "taptype.app.sound.shutdown"
+        ):
+            rc = main([])
+        self.assertEqual(rc, 0)
+        self.assertEqual(mock_wrapper.call_count, 1)

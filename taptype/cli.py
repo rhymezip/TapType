@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import curses
+import locale
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, List, Optional, Sequence
 
 from . import __version__, sound
 from . import dojo as dojo_registry
@@ -51,7 +54,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "in-app keys: type to start | space next word | backspace delete | "
             "ctrl+backspace clear word | 1/2 time | C or shift+tab mode | "
             "left/right or S sub-mode | Tab restart | Esc menu | M sound | Q quit | "
-            "subcommand: taptype pack --help"
+            "subcommands: taptype pack --help | taptype clean --help"
         ),
     )
     parser.add_argument(
@@ -173,7 +176,7 @@ def _run_pack_cli(argv: Sequence[str]) -> int:
                 mode=args.mode,
                 output=args.output,
             )
-        except ValueError as exc:
+        except (ValueError, OSError) as exc:
             parser.error(str(exc))
         sys.stdout.write(f"Created template: {dest}\n")
         return 0
@@ -200,10 +203,93 @@ def _run_pack_cli(argv: Sequence[str]) -> int:
             charset=args.charset,
             output=args.output,
         )
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         parser.error(str(exc))
     sys.stdout.write(f"Created pack ({count} tokens): {dest}\n")
     return 0
+
+
+def _is_relative_to(path: Path, base: Path) -> bool:
+    """Return True if `path` is inside `base` (Python 3.8 compatible)."""
+    try:
+        path.resolve().relative_to(base.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def _remove_path(target: Path) -> None:
+    """Remove a file, symlink, or directory tree."""
+    if target.is_symlink() or not target.is_dir():
+        target.unlink()
+    else:
+        shutil.rmtree(target)
+
+
+def _run_clean_cli(argv: Sequence[str]) -> int:
+    """Handle `taptype clean` subcommand to remove cache, progress, or all user data."""
+    parser = argparse.ArgumentParser(
+        prog="taptype clean",
+        description="Remove taptype runtime cache, Dojo progress, or all local user data.",
+    )
+    parser.add_argument(
+        "--progress",
+        action="store_true",
+        help="Also remove Dojo progress (~/.config/taptype/progress.json).",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Also remove all local config, progress, and packs (~/.config/taptype).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be removed without deleting anything.",
+    )
+    args = parser.parse_args(list(argv))
+
+    home_dir = Path.home()
+    temp_dir = Path(tempfile.gettempdir())
+    config_dir = home_dir / ".config" / "taptype"
+
+    targets: List[Path] = [
+        home_dir / ".cache" / "taptype",
+        temp_dir / "taptype_click.wav",
+        temp_dir / "taptype_sounds",
+    ]
+    if args.all:
+        targets.append(config_dir)
+    elif args.progress:
+        targets.append(config_dir / "progress.json")
+
+    if args.all:
+        env_packs = os.environ.get("TAPTYPE_PACKS_DIR", "").strip()
+        if env_packs:
+            packs_path = Path(env_packs).expanduser()
+            if not _is_relative_to(packs_path, config_dir):
+                sys.stdout.write(
+                    f"Note: TAPTYPE_PACKS_DIR ({packs_path}) is outside {config_dir} "
+                    "and will not be removed.\n"
+                )
+
+    existing = [p for p in targets if p.exists() or p.is_symlink()]
+    if not existing:
+        sys.stdout.write("Already clean — nothing to remove.\n")
+        return 0
+
+    exit_code = 0
+    for target in existing:
+        if args.dry_run:
+            sys.stdout.write(f"Would remove: {target}\n")
+        else:
+            try:
+                _remove_path(target)
+                sys.stdout.write(f"Removed: {target}\n")
+            except OSError as exc:
+                sys.stderr.write(f"error: could not remove {target}: {exc}\n")
+                exit_code = 1
+    return exit_code
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -211,6 +297,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args_list = list(sys.argv[1:] if argv is None else argv)
     if args_list and args_list[0] == "pack":
         return _run_pack_cli(args_list[1:])
+    if args_list and args_list[0] == "clean":
+        return _run_clean_cli(args_list[1:])
 
     if args_list == ["help"]:
         args_list = ["--help"]
@@ -246,6 +334,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     from .app import _run_tui
 
     os.environ.setdefault("ESCDELAY", "25")
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:
+        pass
     try:
         curses.wrapper(
             _run_tui,
