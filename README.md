@@ -263,18 +263,19 @@ taptype/
 │   ├── __init__.py            # Package version (1.1.0)
 │   ├── __main__.py            # python -m taptype entry point
 │   ├── data/                  # Built-in JSON packs (practice/ & dojo/default.json)
-│   ├── app.py                 # Curses TUI, CLI router, PRACTICE loop & WPM graph
+│   ├── app.py                 # Curses TUI PRACTICE loop & WPM graph
+│   ├── cli.py                 # CLI argument parser & pack subcommand router
 │   ├── dojo.py                # QWERTY finger map, JSON curriculum loader, DojoSession & heatmap
 │   ├── dojo_ui.py             # GTA-style menu, LEARN renderer, borderless split keyboard
+│   ├── ui_common.py           # Shared curses helpers (safe_addstr, read_key, resize, small screen)
 │   ├── pack_builder.py        # CLI helpers to create, validate, init, and list JSON packs
 │   ├── packs.py               # JSON pack discovery, schema validation & user overrides
 │   ├── progress.py            # Local JSON progress & mastery persistence
 │   ├── engine.py              # TypingSession, line wrapping, scoring, mode memory
 │   ├── modes.py               # 2-level TypingMode / SubMode registry & parser
-│   ├── code_words.py          # 15-language core & extended programming pools (from JSON)
 │   ├── sound.py               # Polyphonic RAM mixer & platform audio backends
 │   ├── theme.py               # Serika Dark 256-color palette, finger & heatmap pairs
-│   └── words.py               # 200 & 5,186 English pools + sequence generator (from JSON)
+│   └── words.py               # English pools & sequence generator (from JSON)
 ├── tests/                     # Comprehensive unit, Dojo, progress, theme & CLI tests
 ├── CHANGELOG.md               # Release history
 ├── Makefile                   # venv, dev, test, lint, typecheck, check, clean

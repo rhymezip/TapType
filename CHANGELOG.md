@@ -14,7 +14,12 @@ All notable changes to `taptype` are documented in this file.
 
 ### Changed
 - Moved showcase SVG visuals and screenshots from docs/ into assets/ and updated image paths across README.md, README.tr.md, and README.ru.md.
-- Refactored taptype/words.py, taptype/code_words.py, taptype/modes.py, and taptype/dojo.py to load built-in content from taptype/data/ JSON packs while preserving existing public APIs.
+- Refactored taptype/words.py, taptype/modes.py, and taptype/dojo.py to load built-in content from taptype/data/ JSON packs while preserving existing public APIs.
+- Extracted shared curses/TUI utilities into taptype/ui_common.py and CLI argument/subcommand routing into taptype/cli.py.
+- Cleaned up lint and import formatting across taptype/ and tests/ for zero ruff warnings.
+
+### Removed
+- Removed the redundant taptype/code_words.py compatibility wrapper after migrating test references directly to taptype/modes.py and taptype/packs.py.
 
 ## [1.1.0] - 2026-12-04
 
