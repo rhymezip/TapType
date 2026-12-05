@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.svg" alt="taptype — терминальное додзё слепой печати и минималистичный тест скорости" width="820" />
+  <img src="assets/hero.svg" alt="taptype — терминальное додзё слепой печати и минималистичный тест скорости" width="820" />
 </p>
 
 <p align="center">
@@ -23,22 +23,22 @@
 <br />
 
 <p align="center">
-  <img src="docs/menu-dojo.svg" alt="Стартовое меню taptype в стиле GTA и режим LEARN Dojo" width="840" />
+  <img src="assets/menu-dojo.svg" alt="Стартовое меню taptype в стиле GTA и режим LEARN Dojo" width="840" />
 </p>
 <p align="center">
   <sub>Стартовое меню в стиле GTA (<code>▶ LEARN ◀</code> / <code>PRACTICE</code>) &nbsp;·&nbsp; Режим <code>LEARN</code> с безрамочной раздельной клавиатурой и маскированием клавиш</sub>
 </p>
 
 <p align="center">
-  <img src="docs/heatmap.svg" alt="Результаты Dojo: задержка по клавишам, баланс рук и тепловая карта клавиатуры" width="840" />
+  <img src="assets/heatmap.svg" alt="Результаты Dojo: задержка по клавишам, баланс рук и тепловая карта клавиатуры" width="840" />
 </p>
 <p align="center">
   <sub>Телеметрия после тренировки: WPM, точность, ритм (<code>ms ±jitter</code>), баланс левой/правой руки и тепловая карта</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/typing.png" alt="Экран набора taptype PRACTICE" width="49%" />
-  <img src="docs/screenshots/results.png" alt="Результаты и график WPM в taptype PRACTICE" width="49%" />
+  <img src="assets/screenshots/typing.png" alt="Экран набора taptype PRACTICE" width="49%" />
+  <img src="assets/screenshots/results.png" alt="Результаты и график WPM в taptype PRACTICE" width="49%" />
 </p>
 
 ---
