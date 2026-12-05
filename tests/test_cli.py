@@ -12,7 +12,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from taptype import __version__, sound
+from taptype import __version__
 from taptype.app import (
     MIN_TERM_H,
     MIN_TERM_W,
@@ -24,7 +24,6 @@ from taptype.app import (
     _is_typing_protected,
     main,
 )
-from taptype.code_words import CODE_FULL_WORDS_BY_LANG, CODE_WORDS
 from taptype.engine import FinalStats, TypingSession
 from taptype.modes import DEFAULT_MODE_ID, get_mode, get_submode, mode_ids
 
@@ -125,8 +124,9 @@ class CliTests(unittest.TestCase):
             (["--learn", "01"], "english", "standard", "learn", "01"),
         )
         for argv, exp_mode, exp_sub, exp_screen, exp_stage in cases:
-            with patch("taptype.app.curses.wrapper") as mock_wrapper, patch("taptype.app.sound.shutdown"):
-                rc = main(argv)
+            with patch("taptype.app.curses.wrapper") as mock_wrapper:
+                with patch("taptype.app.sound.shutdown"):
+                    rc = main(argv)
             self.assertEqual(rc, 0)
             self.assertEqual(mock_wrapper.call_count, 1)
             self.assertEqual(mock_wrapper.call_args.args[1:], (exp_mode, exp_sub))
@@ -192,8 +192,9 @@ class CliTests(unittest.TestCase):
             def getch(self) -> int:
                 return self._keys.pop(0) if self._keys else ord("Q")
 
-        # Cycle english -> code ('C'), step submode -> python (KEY_RIGHT), switch back to english (Shift+Tab) -> 5k ('S'),
-        # switch back to code ('C') verifying 'python' was remembered, step left ('KEY_LEFT') -> all, step right -> python,
+        # Cycle english -> code ('C'), step submode -> python (KEY_RIGHT),
+        # switch back to english (Shift+Tab) -> 5k ('S'), switch back to code ('C')
+        # verifying 'python' was remembered, step left -> all, step right -> python,
         # then type a valid code token ("print") and quit with 'Q'.
         keys = [
             ord("C"),
@@ -265,7 +266,7 @@ class CliTests(unittest.TestCase):
             def addstr(self, y: int, x: int, text: str, _attr: int = 0) -> None:
                 self.writes.append((y, x, text))
 
-        # Verify every narrow (50x16) and wide (80x24) header/footer/result always shows BOTH mode and submode without overflow
+        # Verify narrow (50x16) & wide (80x24) screens show mode & submode without overflow
         cases = (
             ("english", "standard", "eng·std", "english · standard"),
             ("english", "5k", "english · 5k", "english · 5k"),
@@ -294,7 +295,14 @@ class CliTests(unittest.TestCase):
             )
 
             narrow_scr = RecordingScr()
-            _draw_header(narrow_scr, MIN_TERM_W, mode_idx=0, active_mode=mode, muted=False, active_submode=sub)
+            _draw_header(
+                narrow_scr,
+                MIN_TERM_W,
+                mode_idx=0,
+                active_mode=mode,
+                muted=False,
+                active_submode=sub,
+            )
             _draw_footer(narrow_scr, MIN_TERM_W, MIN_TERM_H)
             _draw_result(
                 narrow_scr,
@@ -315,7 +323,14 @@ class CliTests(unittest.TestCase):
             self.assertIn(expected_narrow, narrow_text)
 
             wide_scr = RecordingScr()
-            _draw_header(wide_scr, 80, mode_idx=0, active_mode=mode, muted=False, active_submode=sub)
+            _draw_header(
+                wide_scr,
+                80,
+                mode_idx=0,
+                active_mode=mode,
+                muted=False,
+                active_submode=sub,
+            )
             _draw_footer(wide_scr, 80, 24)
             _draw_result(
                 wide_scr,

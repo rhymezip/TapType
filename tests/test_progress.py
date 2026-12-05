@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from taptype.dojo import DojoResult
@@ -45,14 +45,18 @@ class ProgressStoreTests(unittest.TestCase):
             store = ProgressStore(path)
             self.assertEqual(store.get("01"), StageRecord())
 
-            rec1, best1 = store.record_result(_sample_result("01", acc=92.0, wpm=25, stars=2, avg_lat=180.0))
+            rec1, best1 = store.record_result(
+                _sample_result("01", acc=92.0, wpm=25, stars=2, avg_lat=180.0)
+            )
             self.assertTrue(best1)
             self.assertEqual(rec1.best_stars, 2)
             self.assertEqual(rec1.completions, 1)
             self.assertTrue(path.exists())
 
             # Lower score does not overwrite bests, but increments completions
-            rec2, best2 = store.record_result(_sample_result("01", acc=80.0, wpm=15, stars=1, avg_lat=220.0))
+            rec2, best2 = store.record_result(
+                _sample_result("01", acc=80.0, wpm=15, stars=1, avg_lat=220.0)
+            )
             self.assertFalse(best2)
             self.assertEqual(rec2.best_stars, 2)
             self.assertEqual(rec2.best_wpm, 25)
@@ -60,7 +64,9 @@ class ProgressStoreTests(unittest.TestCase):
             self.assertEqual(rec2.completions, 2)
 
             # Higher score updates bests and persists to disk
-            rec3, best3 = store.record_result(_sample_result("01", acc=98.0, wpm=42, stars=3, avg_lat=130.0))
+            rec3, best3 = store.record_result(
+                _sample_result("01", acc=98.0, wpm=42, stars=3, avg_lat=130.0)
+            )
             self.assertTrue(best3)
             self.assertEqual(rec3.best_stars, 3)
             self.assertEqual(rec3.best_wpm, 42)

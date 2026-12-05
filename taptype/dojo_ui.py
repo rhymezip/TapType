@@ -33,71 +33,21 @@ from .theme import (
     attr_sub,
     attr_sub_dim,
 )
+from .ui_common import (
+    MIN_TERM_H,
+    MIN_TERM_W,
+    handle_resize,
+    read_key,
+    safe_refresh,
+)
+from .ui_common import (
+    draw_too_small as _draw_too_small,
+)
+from .ui_common import (
+    safe_addstr as _safe_addstr,
+)
 
-MIN_TERM_W = 50
-MIN_TERM_H = 16
 GUIDE_MODES: Tuple[str, ...] = ("masked", "full", "blind")
-
-
-def _safe_addstr(
-    stdscr: Any,
-    y: int,
-    x: int,
-    text: str,
-    attr: int,
-    *,
-    max_h: Optional[int] = None,
-    max_w: Optional[int] = None,
-) -> None:
-    """Safely write text to a curses window, clipping bounds and handling encoding errors."""
-    if not text or y < 0 or x < 0:
-        return
-    if max_h is None or max_w is None:
-        try:
-            h, w = stdscr.getmaxyx()
-        except Exception:
-            h, w = 999, 999
-        if max_h is None:
-            max_h = h
-        if max_w is None:
-            max_w = w
-    if y >= max_h or x >= max_w:
-        return
-    avail = max_w - x
-    if y == max_h - 1:
-        avail -= 1
-    if avail <= 0:
-        return
-    clipped = text[:avail]
-    try:
-        stdscr.addstr(y, x, clipped, attr)
-    except UnicodeEncodeError:
-        try:
-            stdscr.addstr(y, x, clipped.encode("ascii", "replace").decode("ascii"), attr)
-        except curses.error:
-            pass
-    except curses.error:
-        pass
-
-
-def _draw_too_small(stdscr: Any, h: int, w: int) -> None:
-    stdscr.erase()
-    msg = f"terminal too small — resize to at least {MIN_TERM_W}x{MIN_TERM_H}"
-    _safe_addstr(stdscr, h // 2, max(0, (w - len(msg)) // 2), msg, attr_error(), max_h=h, max_w=w)
-    quit_msg = "press Q to quit"
-    _safe_addstr(
-        stdscr,
-        h // 2 + 1,
-        max(0, (w - len(quit_msg)) // 2),
-        quit_msg,
-        attr_sub_dim(),
-        max_h=h,
-        max_w=w,
-    )
-    try:
-        stdscr.refresh()
-    except curses.error:
-        pass
 
 
 # --- GTA San Andreas-Style Main Menu ----------------------------------------
@@ -115,13 +65,21 @@ def draw_main_menu(
     base_y = max(2, h // 2 - 5)
 
     logo = "t a p t y p e"
-    _safe_addstr(stdscr, base_y, max(0, (w - len(logo)) // 2), logo, attr_accent(), max_h=h, max_w=w)
+    _safe_addstr(
+        stdscr, base_y, max(0, (w - len(logo)) // 2), logo, attr_accent(), max_h=h, max_w=w
+    )
 
     sub_y = base_y + 1
     tagline = "terminal typing dojo & speed test"
     if h >= 18 and len(tagline) <= w - 4:
         _safe_addstr(
-            stdscr, sub_y, max(0, (w - len(tagline)) // 2), tagline, attr_sub_dim(), max_h=h, max_w=w
+            stdscr,
+            sub_y,
+            max(0, (w - len(tagline)) // 2),
+            tagline,
+            attr_sub_dim(),
+            max_h=h,
+            max_w=w,
         )
 
     items = (
@@ -211,24 +169,19 @@ def run_main_menu(stdscr: Any, *, muted: bool = False) -> Tuple[str, bool]:
             if key in (3, ord("q"), ord("Q"), 27):
                 return "quit", muted
             if key == curses.KEY_RESIZE:
-                if hasattr(curses, "update_lines_cols"):
-                    curses.update_lines_cols()
+                handle_resize()
                 needs_redraw = True
             continue
 
         if needs_redraw:
             stdscr.erase()
             draw_main_menu(stdscr, h, w, selected_idx, muted=muted)
-            try:
-                stdscr.refresh()
-            except curses.error:
-                pass
+            safe_refresh(stdscr)
             needs_redraw = False
 
         key = stdscr.getch()
         if key == curses.KEY_RESIZE:
-            if hasattr(curses, "update_lines_cols"):
-                curses.update_lines_cols()
+            handle_resize()
             needs_redraw = True
             continue
 
@@ -445,7 +398,11 @@ def draw_finger_label(
     label = "space" if active_f == "THUMB" else FINGER_LABELS.get(active_f, "")
     if not label:
         return
-    attr = attr_error() if session.error_flash_until > 0.0 else attr_finger_block(active_f, active=True)
+    attr = (
+        attr_error()
+        if session.error_flash_until > 0.0
+        else attr_finger_block(active_f, active=True)
+    )
     _safe_addstr(stdscr, y, max(1, (w - len(label)) // 2), label, attr, max_h=max_h, max_w=w)
 
 
@@ -783,8 +740,7 @@ def run_dojo_loop(
             if key == 27:
                 return "menu", muted, session.stage.id
             if key == curses.KEY_RESIZE:
-                if hasattr(curses, "update_lines_cols"):
-                    curses.update_lines_cols()
+                handle_resize()
                 needs_redraw = True
             continue
 
@@ -796,19 +752,15 @@ def run_dojo_loop(
             else:
                 rec = store.get(session.stage.id)
                 draw_dojo_live(stdscr, h, w, session, rec, guide_mode=guide_mode, muted=muted)
-            try:
-                stdscr.refresh()
-            except curses.error:
-                pass
+            safe_refresh(stdscr)
             needs_redraw = False
 
-        key = stdscr.getch()
-        if key == -1:
+        key = read_key(stdscr)
+        if key is None:
             continue
 
         if key == curses.KEY_RESIZE:
-            if hasattr(curses, "update_lines_cols"):
-                curses.update_lines_cols()
+            handle_resize()
             needs_redraw = True
             continue
 
@@ -889,8 +841,8 @@ def run_dojo_loop(
                 return "quit", muted, session.stage.id
             continue
 
-        if 32 <= key <= 126:
-            ch = chr(key)
+        if isinstance(key, str) or (isinstance(key, int) and 32 <= key <= 126):
+            ch = key if isinstance(key, str) else chr(key)
             accepted, is_correct = session.type_char(ch, time.monotonic())
             if accepted:
                 if is_correct:

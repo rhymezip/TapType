@@ -1,6 +1,6 @@
 [project]
 name = "taptype"
-version = "1.1.0"
+version = "1.2.0"
 description = "Terminal typing dojo (LEARN) & minimal speed test (PRACTICE) with zero runtime bloat"
 readme = "README.md"
 requires-python = ">=3.8"
@@ -28,6 +28,9 @@ dependencies = [
   "windows-curses>=2.3.0; sys_platform == 'win32'",
 ]
 
+[project.scripts]
+taptype = "taptype.cli:main"
+
 [project.optional-dependencies]
 dev = [
   "pytest>=7.4",
@@ -36,9 +39,10 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/taptype/taptype"
-Repository = "https://github.com/taptype/taptype"
-Issues = "https://github.com/taptype/taptype/issues"
+Homepage = "https://github.com/rhymezip/TapType"
+Repository = "https://github.com/rhymezip/TapType"
+Issues = "https://github.com/rhymezip/TapType/issues"
+Changelog = "https://github.com/rhymezip/TapType/blob/HEAD/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]
@@ -54,6 +58,7 @@ packages = ["taptype"]
 include = [
   "/main.py",
   "/taptype",
+  "/taptype/data",
   "/assets/sounds",
   "/tests",
   "/README.md",

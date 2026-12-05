@@ -12,6 +12,8 @@ from .modes import (
     get_mode,
     get_submode,
     next_mode,
+)
+from .modes import (
     step_submode as registry_step_submode,
 )
 from .words import generate_sequence
@@ -255,6 +257,8 @@ class TypingSession:
     last_second: int = field(default=-1, init=False)
     words_version: int = field(default=0, init=False)
     _submode_by_mode: dict[str, str] = field(default_factory=dict, init=False, repr=False)
+    _seq_cursor: int = field(default=0, init=False, repr=False)
+    _active_charset: str = field(default="ascii_alpha", init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.reset(
@@ -276,7 +280,14 @@ class TypingSession:
     def _generate_words(self, count: int) -> List[str]:
         if self.word_generator is not None:
             return list(self.word_generator(count))
-        return generate_sequence(count, pool=self.active_submode.words)
+        sub = self.active_submode
+        if sub.flow == "sequential" and sub.words:
+            pool = sub.words
+            n = len(pool)
+            out = [pool[(self._seq_cursor + i) % n] for i in range(count)]
+            self._seq_cursor = (self._seq_cursor + count) % n
+            return out
+        return generate_sequence(count, pool=sub.words)
 
     def reset(
         self,
@@ -300,6 +311,8 @@ class TypingSession:
 
         self.submode_id = sub.id
         self._submode_by_mode[mode.id] = sub.id
+        self._seq_cursor = 0
+        self._active_charset = sub.charset
         self.duration = MODES[self.mode_idx]
         self.words = self._generate_words(INITIAL_WORDS)
         self.inputs = [""] * len(self.words)
@@ -386,10 +399,12 @@ class TypingSession:
         return live_wpm, min(100.0, live_acc)
 
     def type_char(self, ch: str, now: float) -> Tuple[bool, bool]:
-        """Process a typed printable ASCII character. Returns (accepted, is_correct)."""
+        """Process a typed printable character. Returns (accepted, is_correct)."""
         if self.finished or self.cur_word >= len(self.words):
             return False, False
-        if not ch or len(ch) != 1 or not (33 <= ord(ch) <= 126):
+        if not ch or len(ch) != 1 or not ch.isprintable() or ch.isspace():
+            return False, False
+        if self._active_charset == "ascii_alpha" and not (33 <= ord(ch) <= 126):
             return False, False
 
         cur = self.inputs[self.cur_word]
@@ -432,7 +447,7 @@ class TypingSession:
         return True
 
     def backspace(self) -> bool:
-        """Delete the last char of the current word, or step back to an incorrect/incomplete previous word."""
+        """Delete last char of current word, or step back to an incorrect/incomplete word."""
         if self.finished or self.cur_word >= len(self.inputs):
             return False
         cur = self.inputs[self.cur_word]

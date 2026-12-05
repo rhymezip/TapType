@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, Rahim]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, Rahim]
 
 jobs:
   check:
@@ -40,3 +40,13 @@ jobs:
           python main.py --version
           python main.py --help
           python -m taptype --version
+          taptype --version
+          taptype pack list
+
+      - name: Verify wheel and sdist build
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
+        run: |
+          python -m pip install build twine
+          python -m build
+          twine check dist/*
+          python -c "import glob, zipfile; z = zipfile.ZipFile(glob.glob('dist/*.whl')[0]); names = set(z.namelist()); assert 'taptype/data/dojo/default.json' in names; assert any(n.startswith('taptype/assets/sounds/') for n in names)"

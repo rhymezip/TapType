@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.svg" alt="taptype — terminal yazma dojosu ve minimal hız testi" width="820" />
+  <img src="assets/hero.svg" alt="taptype — terminal yazma dojosu ve minimal hız testi" width="820" />
 </p>
 
 <p align="center">
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.0-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Sürüm 1.1.0" />
+  <img src="https://img.shields.io/badge/version-1.2.0-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Sürüm 1.2.0" />
   <img src="https://img.shields.io/badge/python-3.8%2B-323437?style=flat-square&labelColor=232528&color=7aa2f7" alt="Python 3.8+" />
   <img src="https://img.shields.io/badge/ba%C4%9F%C4%B1ml%C4%B1l%C4%B1k-s%C4%B1f%C4%B1r%20(stdlib)-323437?style=flat-square&labelColor=232528&color=87af87" alt="Sıfır Bağımlılık" />
   <img src="https://img.shields.io/badge/modlar-LEARN%20%C2%B7%20PRACTICE-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Modlar: LEARN ve PRACTICE" />
@@ -23,22 +23,22 @@
 <br />
 
 <p align="center">
-  <img src="docs/menu-dojo.svg" alt="taptype GTA tarzı açılış menüsü ve çerçevesiz LEARN Dojo ekranı" width="840" />
+  <img src="assets/menu-dojo.svg" alt="taptype GTA tarzı açılış menüsü ve çerçevesiz LEARN Dojo ekranı" width="840" />
 </p>
 <p align="center">
   <sub>GTA tarzı açılış menüsü (<code>▶ LEARN ◀</code> / <code>PRACTICE</code>) &nbsp;·&nbsp; Kademeli tuş maskelemeli çerçevesiz split klavyeli <code>LEARN</code> dojosu</sub>
 </p>
 
 <p align="center">
-  <img src="docs/heatmap.svg" alt="taptype Dojo sonuç ekranı, tuş gecikmesi, el dengesi ve klavye ısı haritası" width="840" />
+  <img src="assets/heatmap.svg" alt="taptype Dojo sonuç ekranı, tuş gecikmesi, el dengesi ve klavye ısı haritası" width="840" />
 </p>
 <p align="center">
   <sub>Ders sonu Dojo telemetrisi: WPM, doğruluk, tuş ritmi (<code>ms ±sapma</code>), Sol/Sağ el dengesi ve tuş bazlı ısı haritası</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/typing.png" alt="taptype PRACTICE yazım ekranı" width="49%" />
-  <img src="docs/screenshots/results.png" alt="taptype PRACTICE sonuç ve WPM grafiği" width="49%" />
+  <img src="assets/screenshots/typing.png" alt="taptype PRACTICE yazım ekranı" width="49%" />
+  <img src="assets/screenshots/results.png" alt="taptype PRACTICE sonuç ve WPM grafiği" width="49%" />
 </p>
 <p align="center">
   <sub><code>PRACTICE</code> canlı hız testi &nbsp;·&nbsp; Sonuç özeti ve ölçekli WPM geçmiş grafiği</sub>
@@ -109,6 +109,31 @@ Hiçbir aşama kilitli değildir: uzun süre yazmadıysan `00 · warmup` ile 60 
 
 **Python 3.8+** ve 256 renk destekli terminal (`xterm-256color`, iTerm2, Kitty, Alacritty, Ghostty veya Windows Terminal) gerektirir.
 
+### Paket Yöneticileri (`uv`, `pipx`, `pip`)
+
+```bash
+# uv tool (önerilen)
+uv tool install taptype
+
+# pipx
+pipx install taptype
+
+# pip
+pip install taptype
+
+# herhangi bir yerden çalıştır
+taptype
+```
+
+### Homebrew (macOS)
+
+```bash
+brew install rhymezip/tap/taptype
+taptype
+```
+
+### Kaynaktan Kurulum (`git clone`)
+
 ```bash
 git clone https://github.com/taptype/taptype.git
 cd taptype
@@ -166,6 +191,28 @@ python main.py --help              # Tüm seçenekleri ve kısayolları göster
 | <kbd>C</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Ana mod değiştir (`english` ↔ `code`) |
 | <kbd>←</kbd> / <kbd>→</kbd> / <kbd>S</kbd> | Alt mod değiştir |
 | <kbd>Tab</kbd> / <kbd>Esc</kbd> / <kbd>M</kbd> / <kbd>Q</kbd> | Yeniden başlat / Ana menü / Ses / Çık |
+
+---
+
+## Özel Paketler ve Paket Oluşturucu
+
+`PRACTICE` kelime/kod havuzları, sıralı metin pasajları ve `LEARN` (Dojo) müfredatları JSON paketleri halinde tutulur. `~/.config/taptype/packs/` klasörüne (`TAPTYPE_PACKS_DIR` ile değiştirilebilir) eklenen kullanıcı paketleri otomatik olarak keşfedilir ve mevcut paketleri genişletebilir veya ezebilir.
+
+```bash
+# Bir .txt dosyasından sıralı Türkçe/Unicode metin paketi oluştur
+python main.py pack create metin.txt --id benim_metnim --mode custom --flow sequential --charset unicode_alpha
+
+# Oluşturulan özel paketi doğrudan başlat
+python main.py --mode custom:benim_metnim
+
+# Başlangıç şablonu üret (practice veya dojo), doğrula ve paketleri listele
+python main.py pack init --kind dojo --id benim_dojom
+python main.py pack validate ~/.config/taptype/packs/dojo/benim_dojom.json
+python main.py pack list
+
+# Özel Dojo müfredat paketini başlat
+python main.py --learn-pack benim_dojom
+```
 
 ---
 

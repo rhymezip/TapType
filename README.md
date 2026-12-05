@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.svg" alt="taptype — terminal typing dojo & minimal speed test" width="820" />
+  <img src="assets/hero.svg" alt="taptype — terminal typing dojo & minimal speed test" width="820" />
 </p>
 
 <p align="center">
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.0-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/version-1.2.0-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Version 1.2.0" />
   <img src="https://img.shields.io/badge/python-3.8%2B-323437?style=flat-square&labelColor=232528&color=7aa2f7" alt="Python 3.8+" />
   <img src="https://img.shields.io/badge/deps-zero%20(stdlib)-323437?style=flat-square&labelColor=232528&color=87af87" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/modes-LEARN%20%C2%B7%20PRACTICE-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Modes: LEARN and PRACTICE" />
@@ -23,22 +23,22 @@
 <br />
 
 <p align="center">
-  <img src="docs/menu-dojo.svg" alt="taptype GTA-style main menu and borderless LEARN Dojo view" width="840" />
+  <img src="assets/menu-dojo.svg" alt="taptype GTA-style main menu and borderless LEARN Dojo view" width="840" />
 </p>
 <p align="center">
   <sub>GTA-style opening launcher (<code>▶ LEARN ◀</code> / <code>PRACTICE</code>) &nbsp;·&nbsp; Borderless split-keyboard <code>LEARN</code> dojo with progressive key masking</sub>
 </p>
 
 <p align="center">
-  <img src="docs/heatmap.svg" alt="taptype Dojo results with per-key latency, hand balance, and keyboard heatmap" width="840" />
+  <img src="assets/heatmap.svg" alt="taptype Dojo results with per-key latency, hand balance, and keyboard heatmap" width="840" />
 </p>
 <p align="center">
   <sub>Post-drill Dojo telemetry: WPM, accuracy, key cadence (<code>ms ±jitter</code>), Left/Right hand balance &amp; per-key heatmap</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/typing.png" alt="taptype PRACTICE typing view" width="49%" />
-  <img src="docs/screenshots/results.png" alt="taptype PRACTICE results and WPM history graph" width="49%" />
+  <img src="assets/screenshots/typing.png" alt="taptype PRACTICE typing view" width="49%" />
+  <img src="assets/screenshots/results.png" alt="taptype PRACTICE results and WPM history graph" width="49%" />
 </p>
 <p align="center">
   <sub><code>PRACTICE</code> live speed test with steady amber caret &nbsp;·&nbsp; Results summary &amp; scaled WPM history graph</sub>
@@ -129,7 +129,30 @@ Every stage is **unlocked from day one** — warm up cold hands in 60 seconds wi
 
 Requires **Python 3.8+** and a 256-color terminal (`xterm-256color`, iTerm2, Kitty, Alacritty, Ghostty, or Windows Terminal).
 
-### macOS / Linux
+### Package Managers (`uv`, `pipx`, `pip`)
+
+```bash
+# uv tool (recommended)
+uv tool install taptype
+
+# pipx
+pipx install taptype
+
+# pip
+pip install taptype
+
+# run anywhere
+taptype
+```
+
+### Homebrew (macOS)
+
+```bash
+brew install rhymezip/tap/taptype
+taptype
+```
+
+### From Source (macOS / Linux)
 
 ```bash
 git clone https://github.com/taptype/taptype.git
@@ -253,30 +276,56 @@ python main.py --version           # Print version
 ```text
 taptype/
 ├── .github/workflows/ci.yml   # Cross-platform CI (Linux, macOS, Windows)
-├── assets/sounds/             # NK Cream mechanical switch WAVs + LICENSE
-├── docs/
+├── assets/
 │   ├── hero.svg               # Serika Dark README hero banner
 │   ├── menu-dojo.svg          # Launcher & borderless LEARN Dojo preview
 │   ├── heatmap.svg            # Dojo results & keyboard heatmap preview
-│   └── screenshots/           # PRACTICE typing & results screenshots
+│   ├── screenshots/           # PRACTICE typing & results screenshots
+│   └── sounds/                # NK Cream mechanical switch WAVs + LICENSE
 ├── taptype/
-│   ├── __init__.py            # Package version (1.1.0)
+│   ├── __init__.py            # Package version (1.2.0)
 │   ├── __main__.py            # python -m taptype entry point
-│   ├── app.py                 # Curses TUI, CLI router, PRACTICE loop & WPM graph
-│   ├── dojo.py                # QWERTY finger map, 00–12 curriculum, DojoSession & heatmap
+│   ├── data/                  # Built-in JSON packs (practice/ & dojo/default.json)
+│   ├── app.py                 # Curses TUI PRACTICE loop & WPM graph
+│   ├── cli.py                 # CLI argument parser & pack subcommand router
+│   ├── dojo.py                # QWERTY finger map, JSON curriculum loader, DojoSession & heatmap
 │   ├── dojo_ui.py             # GTA-style menu, LEARN renderer, borderless split keyboard
+│   ├── ui_common.py           # Shared curses helpers (safe_addstr, read_key, resize, small screen)
+│   ├── pack_builder.py        # CLI helpers to create, validate, init, and list JSON packs
+│   ├── packs.py               # JSON pack discovery, schema validation & user overrides
 │   ├── progress.py            # Local JSON progress & mastery persistence
 │   ├── engine.py              # TypingSession, line wrapping, scoring, mode memory
 │   ├── modes.py               # 2-level TypingMode / SubMode registry & parser
-│   ├── code_words.py          # 15-language core & extended programming pools
 │   ├── sound.py               # Polyphonic RAM mixer & platform audio backends
 │   ├── theme.py               # Serika Dark 256-color palette, finger & heatmap pairs
-│   └── words.py               # 200 & 5,186 English pools + sequence generator
+│   └── words.py               # English pools & sequence generator (from JSON)
 ├── tests/                     # Comprehensive unit, Dojo, progress, theme & CLI tests
 ├── CHANGELOG.md               # Release history
 ├── Makefile                   # venv, dev, test, lint, typecheck, check, clean
 ├── main.py                    # Entry point (python main.py)
 └── pyproject.toml             # Package metadata & tool configuration
+```
+
+---
+
+## Custom Packs & Pack Builder
+
+Practice vocabularies, ordered passages, and Dojo curricula are stored as JSON packs. User packs placed in `~/.config/taptype/packs/` (overridable via `TAPTYPE_PACKS_DIR`) are discovered automatically and can extend or override built-in packs.
+
+```bash
+# Build a sequential Turkish/Unicode passage pack from a .txt file
+python main.py pack create notes.txt --id my_notes --mode custom --flow sequential --charset unicode_alpha
+
+# Launch your custom practice pack directly
+python main.py --mode custom:my_notes
+
+# Generate starter templates (practice or dojo), validate, and list packs
+python main.py pack init --kind dojo --id my_dojo
+python main.py pack validate ~/.config/taptype/packs/dojo/my_dojo.json
+python main.py pack list
+
+# Launch a custom Dojo curriculum pack
+python main.py --learn-pack my_dojo
 ```
 
 ---

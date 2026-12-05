@@ -2,6 +2,29 @@
 
 All notable changes to `taptype` are documented in this file.
 
+## [1.2.0] - 2026-12-05
+
+### Added
+- JSON content pack architecture (taptype/packs.py) separating Practice vocabularies and Dojo curricula from Python code, with built-in packs under taptype/data/ and automatic user pack discovery/override in ~/.config/taptype/packs/ (overridable via TAPTYPE_PACKS_DIR).
+- Pack Builder CLI (taptype/pack_builder.py) with taptype pack create, validate, list, and init subcommands to generate and verify custom Practice or Dojo JSON packs from text files, inline text, or templates.
+- Support for --learn-pack <ID> CLI option to launch LEARN mode with a custom Dojo curriculum pack.
+- Sequential passage mode (flow: sequential) in TypingSession for typing ordered texts without shuffling.
+- Unicode and printable symbol typing support via charset-aware token cleaning (ascii_alpha, unicode_alpha, printable) and get_wch()-based key reading (read_key) that avoids collisions with curses special keys.
+- Comprehensive test coverage in tests/test_packs.py and tests/test_pack_builder.py.
+- Console script entry point (taptype = taptype.cli:main) in pyproject.toml for direct CLI installation via pip, Homebrew, and AUR.
+- Homebrew formula (taptype.rb) and Arch Linux AUR packaging files (PKGBUILD and .SRCINFO) in the project root.
+- Automated GitHub Actions release workflow (.github/workflows/release.yml) for version verification, wheel/sdist builds, GitHub Releases, PyPI publishing (Trusted Publishing OIDC), Homebrew tap updates, and a ready-to-enable AUR publish job (disabled by default while AUR membership is pending).
+
+### Changed
+- Updated .github/workflows/ci.yml with console script smoke checks and wheel/sdist build verification, and guarded Windows-only winsound calls in taptype/sound.py for clean cross-platform mypy checks.
+- Moved showcase SVG visuals and screenshots from docs/ into assets/ and updated image paths across README.md, README.tr.md, and README.ru.md.
+- Refactored taptype/words.py, taptype/modes.py, and taptype/dojo.py to load built-in content from taptype/data/ JSON packs while preserving existing public APIs.
+- Extracted shared curses/TUI utilities into taptype/ui_common.py and CLI argument/subcommand routing into taptype/cli.py.
+- Cleaned up lint and import formatting across taptype/ and tests/ for zero ruff warnings.
+
+### Removed
+- Removed the redundant taptype/code_words.py compatibility wrapper after migrating test references directly to taptype/modes.py and taptype/packs.py.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

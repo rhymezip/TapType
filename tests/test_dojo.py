@@ -5,8 +5,8 @@ from __future__ import annotations
 import curses
 import random
 import tempfile
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from taptype.dojo import (

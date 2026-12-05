@@ -3,29 +3,25 @@
 
 from __future__ import annotations
 
-import argparse
 import curses
 import math
-import os
 import sys
 import time
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import List, Sequence, Tuple
 
-from . import __version__, sound
-from .dojo import get_stage
+from . import sound
+from .cli import _build_parser, main
 from .dojo_ui import run_dojo_loop, run_main_menu
 from .engine import (
-    FinalStats,
     MODE_LABELS,
+    FinalStats,
     TypingSession,
     build_lines,
 )
 from .modes import (
     DEFAULT_MODE_ID,
-    MODES,
     SubMode,
     TypingMode,
-    parse_mode_spec,
 )
 from .progress import ProgressStore
 from .theme import (
@@ -41,11 +37,22 @@ from .theme import (
     attr_success,
     init_colors,
 )
+from .ui_common import (
+    MIN_TERM_H,
+    MIN_TERM_W,
+    handle_resize,
+    read_key,
+    safe_refresh,
+)
+from .ui_common import (
+    draw_too_small as _draw_too_small,
+)
+from .ui_common import (
+    safe_addstr as _safe_addstr,
+)
 
 GRAPH_H = 7
 GRAPH_W = 52
-MIN_TERM_W = 50
-MIN_TERM_H = 16
 
 _CLEAR_WORD_KEYS = (23, 127) if sys.platform == "win32" else (23, 8)
 _BACKSPACE_KEYS = (
@@ -53,21 +60,6 @@ _BACKSPACE_KEYS = (
     if sys.platform == "win32"
     else (curses.KEY_BACKSPACE, 127, 263)
 )
-
-
-def _safe_addstr(stdscr: curses.window, y: int, x: int, text: str, attr: int) -> None:
-    """Write text to curses window, degrading gracefully on bounds or encoding errors."""
-    if y < 0 or x < 0:
-        return
-    try:
-        stdscr.addstr(y, x, text, attr)
-    except UnicodeEncodeError:
-        try:
-            stdscr.addstr(y, x, text.encode("ascii", "replace").decode("ascii"), attr)
-        except curses.error:
-            pass
-    except curses.error:
-        pass
 
 
 def _draw_header(
@@ -138,14 +130,16 @@ def _draw_footer(
         return
     if allow_menu_return:
         candidates: Tuple[str, ...] = (
-            "tab  restart   •   1 / 2  time   •   C / shift+tab  mode   •   ← / → / S  sub   •   M  sound   •   Esc  menu   •   Q  quit",
+            "tab  restart   •   1 / 2  time   •   C / shift+tab  mode   •   "
+            "← / → / S  sub   •   M  sound   •   Esc  menu   •   Q  quit",
             "tab restart  •  1/2 time  •  C mode  •  ←/→ sub  •  M sound  •  Esc menu  •  Q quit",
             "tab restart • 1/2 time • C mode • ←/→ sub • M snd • Esc menu • Q quit",
             "tab • 1/2 • C mode • ←/→ sub • M snd • Q quit",
         )
     else:
         candidates = (
-            "tab  restart   •   1 / 2  time   •   C / shift+tab  mode   •   ← / → / S  sub   •   M  sound   •   Q  quit",
+            "tab  restart   •   1 / 2  time   •   C / shift+tab  mode   •   "
+            "← / → / S  sub   •   M  sound   •   Q  quit",
             "tab restart  •  1/2 time  •  C mode  •  ←/→ sub  •  M sound  •  Q quit",
             "tab restart • 1/2 time • C mode • ←/→ sub • M sound • Q quit",
             "tab • 1/2 • C mode • ←/→ sub • M snd • Q quit",
@@ -427,20 +421,6 @@ def _draw_result(
         )
 
 
-def _draw_too_small(stdscr: curses.window, h: int, w: int) -> None:
-    """Display a resize prompt when the terminal is below minimum dimensions."""
-    stdscr.erase()
-    msg = f"terminal too small — resize to at least {MIN_TERM_W}x{MIN_TERM_H}"
-    _safe_addstr(stdscr, h // 2, max(0, (w - len(msg)) // 2), msg, attr_error())
-    _safe_addstr(
-        stdscr, h // 2 + 1, max(0, (w - 15) // 2), "press Q to quit", attr_sub_dim()
-    )
-    try:
-        stdscr.refresh()
-    except curses.error:
-        pass
-
-
 def _available_width(w: int) -> int:
     available_w = min(76, max(28, w - 10))
     return min(available_w, max(1, w - 4))
@@ -561,14 +541,13 @@ def _event_loop(
             if needs_redraw:
                 _draw_too_small(stdscr, h, w)
                 needs_redraw = False
-            key = stdscr.getch()
-            if key in (3, ord("Q")):
+            small_key = stdscr.getch()
+            if small_key in (3, ord("Q")):
                 return "quit", muted
-            if allow_menu_return and key == 27:
+            if allow_menu_return and small_key == 27:
                 return "menu", muted
-            if key == curses.KEY_RESIZE:
-                if hasattr(curses, "update_lines_cols"):
-                    curses.update_lines_cols()
+            if small_key == curses.KEY_RESIZE:
+                handle_resize()
                 needs_redraw = True
             continue
 
@@ -619,23 +598,15 @@ def _event_loop(
                 )
 
             _draw_footer(stdscr, w, h, allow_menu_return=allow_menu_return)
-            try:
-                stdscr.refresh()
-            except curses.error:
-                pass
+            safe_refresh(stdscr)
             needs_redraw = False
 
-        key = stdscr.getch()
-        if key == -1:
+        key = read_key(stdscr)
+        if key is None:
             continue
 
         if key == curses.KEY_RESIZE:
-            if hasattr(curses, "update_lines_cols"):
-                curses.update_lines_cols()
-            try:
-                stdscr.bkgd(" ", attr_sub() | curses.A_NORMAL)
-            except curses.error:
-                pass
+            handle_resize(stdscr, reset_bkgd=True)
             needs_redraw = True
             continue
 
@@ -655,6 +626,18 @@ def _event_loop(
         if key == curses.KEY_RIGHT:
             session.step_submode(1)
             needs_redraw = True
+            continue
+
+        if isinstance(key, str):
+            accepted, is_correct = session.type_char(key, now)
+            if accepted:
+                if is_correct:
+                    sound.play_click(key=key)
+                else:
+                    sound.play_error(key=key)
+                needs_redraw = True
+            else:
+                sound.play_error(key=key)
             continue
 
         typing_protected = 33 <= key <= 126 and _is_typing_protected(session, chr(key))
@@ -748,133 +731,7 @@ def _event_loop(
                 sound.play_error(key=ch)
 
 
-def _normalize_mode_arg(value: str) -> str:
-    """Normalize CLI ``--mode`` input before argparse choice validation."""
-    return value.strip().lower()
-
-
-class _TrackPracticeFlagAction(argparse.Action):
-    """Store option value and mark that user explicitly requested PRACTICE mode."""
-
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: Any,
-        option_string: Optional[str] = None,
-    ) -> None:
-        setattr(namespace, self.dest, values)
-        setattr(namespace, "_explicit_practice", True)
-
-
-def _build_parser() -> argparse.ArgumentParser:
-    mode_summary = ", ".join(
-        f"{m.id} ({'/'.join(s.id for s in m.submodes)})" for m in MODES
-    )
-    parser = argparse.ArgumentParser(
-        prog="taptype",
-        description=(
-            f"Minimal, monkeytype-inspired terminal typing test (30s / 50s; {mode_summary}) "
-            "with zero-latency Dojo LEARN mode."
-        ),
-        epilog=(
-            "in-app keys: type to start | space next word | backspace delete | "
-            "ctrl+backspace clear word | 1/2 time | C or shift+tab mode | "
-            "left/right or S sub-mode | Tab restart | Esc menu | M sound | Q quit"
-        ),
-    )
-    parser.add_argument(
-        "-m",
-        "--mode",
-        action=_TrackPracticeFlagAction,
-        default=DEFAULT_MODE_ID,
-        type=_normalize_mode_arg,
-        help=(
-            f"Typing mode or mode:submode (e.g. english, english:5k, code, code:python; "
-            f"default: {DEFAULT_MODE_ID}). Skips main menu."
-        ),
-    )
-    parser.add_argument(
-        "-s",
-        "--submode",
-        action=_TrackPracticeFlagAction,
-        default=None,
-        type=_normalize_mode_arg,
-        help="Optional sub-mode within the selected mode (e.g. standard, 5k, all, python, swift). Skips main menu.",
-    )
-    parser.add_argument(
-        "--learn",
-        nargs="?",
-        const="00",
-        default=None,
-        type=_normalize_mode_arg,
-        metavar="STAGE",
-        help="Launch LEARN (Dojo) mode directly at optional stage (e.g. warmup, 01..12).",
-    )
-    parser.add_argument(
-        "-v",
-        "--version",
-        action="version",
-        version=f"%(prog)s {__version__}",
-    )
-    return parser
-
-
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    """CLI entry point for taptype."""
-    args_list = list(sys.argv[1:] if argv is None else argv)
-    if args_list == ["help"]:
-        args_list = ["--help"]
-    elif args_list == ["version"]:
-        args_list = ["--version"]
-
-    parser = _build_parser()
-    args = parser.parse_args(args_list)
-    try:
-        selected_mode, selected_submode = parse_mode_spec(args.mode, args.submode)
-    except ValueError as exc:
-        parser.error(str(exc))
-
-    explicit_practice = bool(getattr(args, "_explicit_practice", False))
-    learn_stage: Optional[str] = None
-    if args.learn is not None:
-        if explicit_practice:
-            parser.error("--learn cannot be combined with --mode or --submode")
-        try:
-            learn_stage = get_stage(args.learn).id
-        except ValueError as exc:
-            parser.error(str(exc))
-        start_screen = "learn"
-    elif explicit_practice:
-        start_screen = "practice"
-    else:
-        start_screen = "menu"
-
-    os.environ.setdefault("ESCDELAY", "25")
-    try:
-        curses.wrapper(
-            _run_tui,
-            selected_mode.id,
-            selected_submode.id,
-            start_screen=start_screen,
-            learn_stage=learn_stage,
-        )
-        return 0
-    except KeyboardInterrupt:
-        return 0
-    except curses.error as exc:
-        sys.stderr.write(f"terminal error: {exc}\n")
-        sys.stderr.write("try resizing terminal or running with: python -m taptype\n")
-        return 1
-    except Exception:
-        try:
-            curses.endwin()
-        except curses.error:
-            pass
-        raise
-    finally:
-        sound.shutdown()
-
+__all__ = ["_build_parser", "main"]
 
 if __name__ == "__main__":
     sys.exit(main())

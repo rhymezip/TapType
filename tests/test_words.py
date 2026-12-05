@@ -8,8 +8,8 @@ import unittest
 from taptype.words import (
     WORD_COUNT,
     WORDS,
-    WORDS_200,
     WORDS_5K,
+    WORDS_200,
     _clean_words,
     generate_sequence,
 )
