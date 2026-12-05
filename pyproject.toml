@@ -42,7 +42,7 @@ dev = [
 Homepage = "https://github.com/rhymezip/TapType"
 Repository = "https://github.com/rhymezip/TapType"
 Issues = "https://github.com/rhymezip/TapType/issues"
-Changelog = "https://github.com/rhymezip/TapType/blob/main/CHANGELOG.md"
+Changelog = "https://github.com/rhymezip/TapType/blob/HEAD/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]
