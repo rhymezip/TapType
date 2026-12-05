@@ -5,7 +5,7 @@ from __future__ import annotations
 import curses
 import math
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import sound
 from .dojo import (
@@ -193,6 +193,30 @@ def draw_main_menu(
         _safe_addstr(
             stdscr, hint_y, max(0, (w - len(hint)) // 2), hint, attr_sub_dim(), max_h=h, max_w=w
         )
+
+
+def read_key(stdscr: Any) -> Union[int, str, None]:
+    """Read a key from curses using get_wch (Unicode-safe) with getch fallback.
+
+    Returns:
+        - ``None`` on nodelay timeout / no input.
+        - ``int`` for ASCII keys (< 128) and curses special ``KEY_*`` constants.
+        - ``str`` for non-ASCII single Unicode characters (avoids ``KEY_*`` overlap).
+    """
+    if hasattr(stdscr, "get_wch"):
+        try:
+            val = stdscr.get_wch()
+        except curses.error:
+            return None
+        if isinstance(val, int):
+            return val
+        if isinstance(val, str):
+            if len(val) == 1 and ord(val) < 128:
+                return ord(val)
+            return val
+        return None
+    key = stdscr.getch()
+    return None if key == -1 else int(key)
 
 
 def run_main_menu(stdscr: Any, *, muted: bool = False) -> Tuple[str, bool]:
@@ -802,8 +826,8 @@ def run_dojo_loop(
                 pass
             needs_redraw = False
 
-        key = stdscr.getch()
-        if key == -1:
+        key = read_key(stdscr)
+        if key is None:
             continue
 
         if key == curses.KEY_RESIZE:
@@ -889,8 +913,8 @@ def run_dojo_loop(
                 return "quit", muted, session.stage.id
             continue
 
-        if 32 <= key <= 126:
-            ch = chr(key)
+        if isinstance(key, str) or (isinstance(key, int) and 32 <= key <= 126):
+            ch = key if isinstance(key, str) else chr(key)
             accepted, is_correct = session.type_char(ch, time.monotonic())
             if accepted:
                 if is_correct:

@@ -7,13 +7,14 @@ import argparse
 import curses
 import math
 import os
+from pathlib import Path
 import sys
 import time
 from typing import Any, List, Optional, Sequence, Tuple
 
-from . import __version__, sound
-from .dojo import get_stage
-from .dojo_ui import run_dojo_loop, run_main_menu
+from . import __version__, dojo as dojo_registry, modes as modes_registry, sound
+from .dojo import get_stage, set_active_dojo_pack
+from .dojo_ui import read_key, run_dojo_loop, run_main_menu
 from .engine import (
     FinalStats,
     MODE_LABELS,
@@ -22,11 +23,12 @@ from .engine import (
 )
 from .modes import (
     DEFAULT_MODE_ID,
-    MODES,
     SubMode,
     TypingMode,
     parse_mode_spec,
 )
+from .pack_builder import create_pack_file, format_pack_list, init_pack_template
+from .packs import VALID_CHARSETS, VALID_FLOWS, validate_pack_file
 from .progress import ProgressStore
 from .theme import (
     attr_accent,
@@ -561,12 +563,12 @@ def _event_loop(
             if needs_redraw:
                 _draw_too_small(stdscr, h, w)
                 needs_redraw = False
-            key = stdscr.getch()
-            if key in (3, ord("Q")):
+            small_key = stdscr.getch()
+            if small_key in (3, ord("Q")):
                 return "quit", muted
-            if allow_menu_return and key == 27:
+            if allow_menu_return and small_key == 27:
                 return "menu", muted
-            if key == curses.KEY_RESIZE:
+            if small_key == curses.KEY_RESIZE:
                 if hasattr(curses, "update_lines_cols"):
                     curses.update_lines_cols()
                 needs_redraw = True
@@ -625,8 +627,8 @@ def _event_loop(
                 pass
             needs_redraw = False
 
-        key = stdscr.getch()
-        if key == -1:
+        key = read_key(stdscr)
+        if key is None:
             continue
 
         if key == curses.KEY_RESIZE:
@@ -655,6 +657,18 @@ def _event_loop(
         if key == curses.KEY_RIGHT:
             session.step_submode(1)
             needs_redraw = True
+            continue
+
+        if isinstance(key, str):
+            accepted, is_correct = session.type_char(key, now)
+            if accepted:
+                if is_correct:
+                    sound.play_click(key=key)
+                else:
+                    sound.play_error(key=key)
+                needs_redraw = True
+            else:
+                sound.play_error(key=key)
             continue
 
         typing_protected = 33 <= key <= 126 and _is_typing_protected(session, chr(key))
@@ -769,7 +783,7 @@ class _TrackPracticeFlagAction(argparse.Action):
 
 def _build_parser() -> argparse.ArgumentParser:
     mode_summary = ", ".join(
-        f"{m.id} ({'/'.join(s.id for s in m.submodes)})" for m in MODES
+        f"{m.id} ({'/'.join(s.id for s in m.submodes)})" for m in modes_registry.MODES
     )
     parser = argparse.ArgumentParser(
         prog="taptype",
@@ -780,7 +794,8 @@ def _build_parser() -> argparse.ArgumentParser:
         epilog=(
             "in-app keys: type to start | space next word | backspace delete | "
             "ctrl+backspace clear word | 1/2 time | C or shift+tab mode | "
-            "left/right or S sub-mode | Tab restart | Esc menu | M sound | Q quit"
+            "left/right or S sub-mode | Tab restart | Esc menu | M sound | Q quit | "
+            "subcommand: taptype pack --help"
         ),
     )
     parser.add_argument(
@@ -812,6 +827,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Launch LEARN (Dojo) mode directly at optional stage (e.g. warmup, 01..12).",
     )
     parser.add_argument(
+        "--learn-pack",
+        default=None,
+        type=_normalize_mode_arg,
+        metavar="PACK_ID",
+        help="Dojo curriculum pack ID to load for LEARN mode (default: 'default').",
+    )
+    parser.add_argument(
         "-v",
         "--version",
         action="version",
@@ -820,14 +842,124 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_pack_cli(argv: Sequence[str]) -> int:
+    """Handle `taptype pack <create|validate|list|init>` subcommands."""
+    parser = argparse.ArgumentParser(
+        prog="taptype pack",
+        description="Create, validate, initialize, and list taptype JSON content packs.",
+    )
+    subparsers = parser.add_subparsers(dest="pack_cmd", required=True)
+
+    create_p = subparsers.add_parser(
+        "create",
+        help="Convert a text/code file, --text string, or stdin into a JSON practice pack.",
+    )
+    create_p.add_argument("source", nargs="?", type=Path, help="Optional source text/code file.")
+    create_p.add_argument("--id", required=True, dest="pack_id", help="Sub-mode / pack ID.")
+    create_p.add_argument("--mode", default="custom", help="Target mode name (default: custom).")
+    create_p.add_argument("--label", default=None, help="Display label.")
+    create_p.add_argument("--short-label", default=None, help="Compact badge label.")
+    create_p.add_argument("--description", default="", help="Pack description.")
+    create_p.add_argument(
+        "--flow",
+        choices=VALID_FLOWS,
+        default="shuffled",
+        help="Word flow: shuffled (random pool) or sequential (ordered passage).",
+    )
+    create_p.add_argument(
+        "--charset",
+        choices=VALID_CHARSETS,
+        default="ascii_alpha",
+        help="Token filter: ascii_alpha, unicode_alpha, or printable.",
+    )
+    create_p.add_argument("--text", default=None, help="Inline text instead of a source file.")
+    create_p.add_argument("--output", type=Path, default=None, help="Explicit output JSON path.")
+
+    validate_p = subparsers.add_parser("validate", help="Validate a JSON pack file.")
+    validate_p.add_argument("path", type=Path, help="Path to JSON pack file.")
+
+    subparsers.add_parser("list", help="List all discovered built-in and user packs.")
+
+    init_p = subparsers.add_parser("init", help="Generate a starter JSON pack template.")
+    init_p.add_argument(
+        "--kind",
+        choices=("practice", "dojo"),
+        default="practice",
+        help="Template kind (practice or dojo).",
+    )
+    init_p.add_argument("--id", required=True, dest="pack_id", help="Pack ID.")
+    init_p.add_argument("--mode", default="custom", help="Mode for practice template.")
+    init_p.add_argument("--output", type=Path, default=None, help="Explicit output JSON path.")
+
+    args = parser.parse_args(list(argv))
+
+    if args.pack_cmd == "list":
+        sys.stdout.write(format_pack_list() + "\n")
+        return 0
+
+    if args.pack_cmd == "validate":
+        errors = validate_pack_file(args.path)
+        if errors:
+            for err in errors:
+                sys.stderr.write(f"error: {err}\n")
+            return 1
+        sys.stdout.write(f"OK: {args.path}\n")
+        return 0
+
+    if args.pack_cmd == "init":
+        try:
+            dest = init_pack_template(
+                args.kind,
+                args.pack_id,
+                mode=args.mode,
+                output=args.output,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
+        sys.stdout.write(f"Created template: {dest}\n")
+        return 0
+
+    # pack create
+    if args.text is not None:
+        raw_text = args.text
+    elif args.source is not None:
+        try:
+            raw_text = args.source.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            parser.error(f"Cannot read {args.source}: {exc}")
+    else:
+        raw_text = sys.stdin.read()
+
+    try:
+        dest, count = create_pack_file(
+            raw_text,
+            mode=args.mode,
+            pack_id=args.pack_id,
+            label=args.label,
+            short_label=args.short_label,
+            description=args.description,
+            flow=args.flow,
+            charset=args.charset,
+            output=args.output,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+    sys.stdout.write(f"Created pack ({count} tokens): {dest}\n")
+    return 0
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """CLI entry point for taptype."""
     args_list = list(sys.argv[1:] if argv is None else argv)
+    if args_list and args_list[0] == "pack":
+        return _run_pack_cli(args_list[1:])
+
     if args_list == ["help"]:
         args_list = ["--help"]
     elif args_list == ["version"]:
         args_list = ["--version"]
 
+    modes_registry.reload_modes()
     parser = _build_parser()
     args = parser.parse_args(args_list)
     try:
@@ -837,11 +969,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     explicit_practice = bool(getattr(args, "_explicit_practice", False))
     learn_stage: Optional[str] = None
-    if args.learn is not None:
+    if args.learn is not None or args.learn_pack is not None:
         if explicit_practice:
-            parser.error("--learn cannot be combined with --mode or --submode")
+            parser.error("--learn/--learn-pack cannot be combined with --mode or --submode")
+        target_pack = args.learn_pack or "default"
         try:
-            learn_stage = get_stage(args.learn).id
+            set_active_dojo_pack(target_pack)
+            stage_spec = args.learn if args.learn is not None else dojo_registry.DOJO_STAGES[0].id
+            learn_stage = get_stage(stage_spec).id
         except ValueError as exc:
             parser.error(str(exc))
         start_screen = "learn"
