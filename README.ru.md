@@ -56,6 +56,31 @@
 
 ## Быстрый старт
 
+### Пакетные менеджеры (`uv`, `pipx`, `pip`)
+
+```bash
+# uv tool (рекомендуется)
+uv tool install taptype
+
+# pipx
+pipx install taptype
+
+# pip
+pip install taptype
+
+# запуск из любой директории
+taptype
+```
+
+### Homebrew (macOS)
+
+```bash
+brew install rhymezip/tap/taptype
+taptype
+```
+
+### Из исходного кода (`git clone`)
+
 ```bash
 git clone https://github.com/taptype/taptype.git
 cd taptype

@@ -129,7 +129,30 @@ Every stage is **unlocked from day one** — warm up cold hands in 60 seconds wi
 
 Requires **Python 3.8+** and a 256-color terminal (`xterm-256color`, iTerm2, Kitty, Alacritty, Ghostty, or Windows Terminal).
 
-### macOS / Linux
+### Package Managers (`uv`, `pipx`, `pip`)
+
+```bash
+# uv tool (recommended)
+uv tool install taptype
+
+# pipx
+pipx install taptype
+
+# pip
+pip install taptype
+
+# run anywhere
+taptype
+```
+
+### Homebrew (macOS)
+
+```bash
+brew install rhymezip/tap/taptype
+taptype
+```
+
+### From Source (macOS / Linux)
 
 ```bash
 git clone https://github.com/taptype/taptype.git

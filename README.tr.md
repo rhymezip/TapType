@@ -109,6 +109,31 @@ Hiçbir aşama kilitli değildir: uzun süre yazmadıysan `00 · warmup` ile 60 
 
 **Python 3.8+** ve 256 renk destekli terminal (`xterm-256color`, iTerm2, Kitty, Alacritty, Ghostty veya Windows Terminal) gerektirir.
 
+### Paket Yöneticileri (`uv`, `pipx`, `pip`)
+
+```bash
+# uv tool (önerilen)
+uv tool install taptype
+
+# pipx
+pipx install taptype
+
+# pip
+pip install taptype
+
+# herhangi bir yerden çalıştır
+taptype
+```
+
+### Homebrew (macOS)
+
+```bash
+brew install rhymezip/tap/taptype
+taptype
+```
+
+### Kaynaktan Kurulum (`git clone`)
+
 ```bash
 git clone https://github.com/taptype/taptype.git
 cd taptype
