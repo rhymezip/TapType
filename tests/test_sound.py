@@ -87,7 +87,7 @@ class SoundTests(unittest.TestCase):
 
             with patch.object(sound.sys, "platform", "darwin"), patch.object(
                 sound, "_MIN_CLICK_INTERVAL_S", 0.0
-            ), patch.object(
+            ), patch.object(sound, "_aq_play", return_value=False), patch.object(
                 sound, "ensure_sound", return_value=str(wav_path)
             ), patch.object(sound, "_resolve_afplay", return_value="/usr/bin/afplay"), patch.object(
                 sound.subprocess, "Popen", side_effect=fake_popen
@@ -109,7 +109,7 @@ class SoundTests(unittest.TestCase):
         played_paths: list[str] = []
         with patch.object(sound.sys, "platform", "darwin"), patch.object(
             sound, "_MIN_CLICK_INTERVAL_S", 0.0
-        ), patch.object(
+        ), patch.object(sound, "_aq_play", return_value=False), patch.object(
             sound, "_mac_play", side_effect=lambda p: played_paths.append(p) or True
         ):
             sound.play_click(key=" ")
@@ -128,6 +128,8 @@ class SoundTests(unittest.TestCase):
     def test_rapid_burst_dispatches_all_clicks(self) -> None:
         played: list[str] = []
         with patch.object(sound.sys, "platform", "darwin"), patch.object(
+            sound, "_aq_play", return_value=False
+        ), patch.object(
             sound, "_mac_play", side_effect=lambda p: played.append(p) or True
         ):
             for _ in range(4):
