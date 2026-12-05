@@ -2,6 +2,20 @@
 
 All notable changes to `taptype` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- JSON content pack architecture (taptype/packs.py) separating Practice vocabularies and Dojo curricula from Python code, with built-in packs under taptype/data/ and automatic user pack discovery/override in ~/.config/taptype/packs/ (overridable via TAPTYPE_PACKS_DIR).
+- Pack Builder CLI (taptype/pack_builder.py) with taptype pack create, validate, list, and init subcommands to generate and verify custom Practice or Dojo JSON packs from text files, inline text, or templates.
+- Support for --learn-pack <ID> CLI option to launch LEARN mode with a custom Dojo curriculum pack.
+- Sequential passage mode (flow: sequential) in TypingSession for typing ordered texts without shuffling.
+- Unicode and printable symbol typing support via charset-aware token cleaning (ascii_alpha, unicode_alpha, printable) and get_wch()-based key reading (read_key) that avoids collisions with curses special keys.
+- Comprehensive test coverage in tests/test_packs.py and tests/test_pack_builder.py.
+
+### Changed
+- Moved showcase SVG visuals and screenshots from docs/ into assets/ and updated image paths across README.md, README.tr.md, and README.ru.md.
+- Refactored taptype/words.py, taptype/code_words.py, taptype/modes.py, and taptype/dojo.py to load built-in content from taptype/data/ JSON packs while preserving existing public APIs.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
