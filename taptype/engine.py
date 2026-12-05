@@ -12,6 +12,8 @@ from .modes import (
     get_mode,
     get_submode,
     next_mode,
+)
+from .modes import (
     step_submode as registry_step_submode,
 )
 from .words import generate_sequence
@@ -445,7 +447,7 @@ class TypingSession:
         return True
 
     def backspace(self) -> bool:
-        """Delete the last char of the current word, or step back to an incorrect/incomplete previous word."""
+        """Delete last char of current word, or step back to an incorrect/incomplete word."""
         if self.finished or self.cur_word >= len(self.inputs):
             return False
         cur = self.inputs[self.cur_word]

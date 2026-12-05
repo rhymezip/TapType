@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from array import array
 import atexit
 import ctypes
 import math
@@ -18,6 +17,7 @@ import tempfile
 import threading
 import time
 import wave
+from array import array
 from pathlib import Path
 from typing import Any
 
@@ -126,7 +126,13 @@ class _Biquad:
 
     def process(self, x: float) -> float:
         """Filter a single sample."""
-        y = self.b0 * x + self.b1 * self.x1 + self.b2 * self.x2 - self.a1 * self.y1 - self.a2 * self.y2
+        y = (
+            self.b0 * x
+            + self.b1 * self.x1
+            + self.b2 * self.x2
+            - self.a1 * self.y1
+            - self.a2 * self.y2
+        )
         self.x2 = self.x1
         self.x1 = x
         self.y2 = self.y1
@@ -621,7 +627,7 @@ def _aq_runloop_worker(ready_evt: threading.Event) -> None:
         asbd = _AudioStreamBasicDescription(
             mSampleRate=float(_SAMPLE_RATE),
             mFormatID=0x6C70636D,  # 'lpcm'
-            mFormatFlags=12,       # kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked
+            mFormatFlags=12,  # kLinearPCMFormatFlagIsSignedInteger | Packed
             mBytesPerPacket=2,
             mFramesPerPacket=1,
             mBytesPerFrame=2,
@@ -769,7 +775,15 @@ def _pulse_worker(ready_evt: threading.Event) -> None:
         spec = _PaSampleSpec(format=3, rate=_SAMPLE_RATE, channels=1)  # PA_SAMPLE_S16LE = 3
         err = ctypes.c_int(0)
         handle = pa.pa_simple_new(
-            None, b"taptype", 1, None, b"keyclicks", ctypes.byref(spec), None, None, ctypes.byref(err)
+            None,
+            b"taptype",
+            1,
+            None,
+            b"keyclicks",
+            ctypes.byref(spec),
+            None,
+            None,
+            ctypes.byref(err),
         )
         if not handle:
             ready_evt.set()
@@ -1017,7 +1031,8 @@ def play_error(key: str | None = None) -> None:
 
 def shutdown() -> None:
     """Release audio resources and stop the background playback worker."""
-    global _worker_thread, _last_click_at, _aq_inited, _aq_ready, _aq_paused, _aq_silent_blocks, _aq_thread, _pulse_inited, _pulse_ready, _pulse_thread
+    global _worker_thread, _last_click_at, _aq_inited, _aq_ready, _aq_paused
+    global _aq_silent_blocks, _aq_thread, _pulse_inited, _pulse_ready, _pulse_thread
 
     with _state_lock:
         _last_click_at = 0.0

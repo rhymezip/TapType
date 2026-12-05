@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
 import random
 import statistics
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .packs import DojoPack, DojoStageSpec, get_dojo_pack
-from .words import WORDS_200, WORDS_5K
+from .words import WORDS_5K, WORDS_200
 
 ERROR_FLASH_DURATION_S: float = 0.18
 TIMED_DURATION_S: float = 60.0
@@ -344,7 +344,7 @@ def warmup_focus_keys(phase_idx: int) -> Tuple[str, ...]:
 
 
 def next_run_mode(stage: DojoStage, current_mode: str) -> str:
-    """Cycle run mode for `stage`: timed <-> endless for warmup, drill -> timed -> endless for drills."""
+    """Cycle run mode for `stage`: timed <-> endless for warmup, drill -> timed -> endless."""
     if stage.is_warmup:
         return "endless" if current_mode == "timed" else "timed"
     order = RUN_MODES
@@ -782,7 +782,14 @@ class DojoSession:
             left_pct = 50.0
             right_pct = 50.0
 
-        return round(acc, 1), wpm, round(avg_lat, 1), round(jitter, 1), round(left_pct, 1), round(right_pct, 1)
+        return (
+            round(acc, 1),
+            wpm,
+            round(avg_lat, 1),
+            round(jitter, 1),
+            round(left_pct, 1),
+            round(right_pct, 1),
+        )
 
     def compute_heatmap(self) -> Dict[str, str]:
         """Classify each practiced key as 'good', 'slow', or 'bad'."""
