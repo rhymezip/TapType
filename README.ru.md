@@ -82,8 +82,8 @@ taptype
 ### Из исходного кода (`git clone`)
 
 ```bash
-git clone https://github.com/taptype/taptype.git
-cd taptype
+git clone https://github.com/rhymezip/TapType.git
+cd TapType
 
 python3 -m venv venv
 source venv/bin/activate

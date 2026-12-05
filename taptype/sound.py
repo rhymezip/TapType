@@ -161,30 +161,67 @@ def set_mute(v: bool) -> None:
         _muted = bool(v)
 
 
+def _is_valid_wav(path: Path) -> bool:
+    """Return True if ``path`` exists and looks like a non-empty WAV file."""
+    try:
+        return path.is_file() and path.stat().st_size >= _MIN_VALID_WAV_BYTES
+    except OSError:
+        return False
+
+
+def _bundled_sounds_dir() -> Path | None:
+    """Return the bundled ``assets/sounds`` directory from wheel or source checkout."""
+    pkg_dir = Path(__file__).resolve().parent
+    for sounds_dir in (
+        pkg_dir / "assets" / "sounds",
+        pkg_dir.parent / "assets" / "sounds",
+    ):
+        try:
+            if sounds_dir.is_dir() and any(
+                _is_valid_wav(sounds_dir / name)
+                for name in ("key_0.wav", "space.wav", "backspace.wav", "enter.wav")
+            ):
+                return sounds_dir
+        except OSError:
+            continue
+    return None
+
+
+def _writable_cache_dir() -> Path:
+    """Return a writable cache directory for synthesized fallback WAVs."""
+    for cache_dir in (
+        Path.home() / ".cache" / "taptype",
+        Path(tempfile.gettempdir()) / "taptype_sounds",
+    ):
+        try:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            if os.access(cache_dir, os.W_OK):
+                return cache_dir
+        except OSError:
+            continue
+    return Path(tempfile.gettempdir())
+
+
 def _asset_path() -> Path:
     """Return a readable or writable path for the primary click WAV."""
-    pkg_dir = Path(__file__).parent
-    candidates = [
-        pkg_dir.parent / "assets" / "click.wav",
+    bundled = _bundled_sounds_dir()
+    if bundled is not None:
+        for name in ("key_0.wav", "space.wav", "enter.wav", "backspace.wav"):
+            candidate = bundled / name
+            if _is_valid_wav(candidate):
+                return candidate
+
+    pkg_dir = Path(__file__).resolve().parent
+    existing_candidates = (
         pkg_dir / "assets" / "click.wav",
+        pkg_dir.parent / "assets" / "click.wav",
         Path.home() / ".cache" / "taptype" / "click.wav",
         Path(tempfile.gettempdir()) / "taptype_click.wav",
-    ]
-    # Prefer an existing bundled/cached WAV before creating a new directory.
-    for path in candidates:
-        try:
-            if path.is_file() and path.stat().st_size >= _MIN_VALID_WAV_BYTES:
-                return path
-        except OSError:
-            continue
-    for path in candidates:
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            if os.access(path.parent, os.W_OK):
-                return path
-        except OSError:
-            continue
-    return Path(tempfile.gettempdir()) / "taptype_click.wav"
+    )
+    for path in existing_candidates:
+        if _is_valid_wav(path):
+            return path
+    return _writable_cache_dir() / "click.wav"
 
 
 def _synthesize_click(
@@ -301,7 +338,13 @@ def _synthesize_click(
 
 def _ensure_variants(base_path: Path) -> dict[str, str]:
     """Ensure 5 letter variants plus space, backspace, and enter WAVs exist."""
-    sounds_dir = base_path.parent / "sounds"
+    bundled_dir = _bundled_sounds_dir()
+    if bundled_dir is not None:
+        sounds_dir = bundled_dir
+    elif base_path.parent.name == "sounds":
+        sounds_dir = base_path.parent
+    else:
+        sounds_dir = base_path.parent / "sounds"
     specs: dict[str, dict[str, float | int]] = {
         "space": {
             "seed": 501,
@@ -342,26 +385,41 @@ def _ensure_variants(base_path: Path) -> dict[str, str]:
             "duration_s": 0.060,
         }
 
+    fallback_dir: Path | None = None
     paths: dict[str, str] = {}
     for name, params in specs.items():
         vpath = sounds_dir / f"{name}.wav"
-        try:
-            needs_synth = not vpath.exists() or vpath.stat().st_size < _MIN_VALID_WAV_BYTES
-        except OSError:
-            needs_synth = True
-        if needs_synth:
-            _synthesize_click(
-                vpath,
-                seed=int(params["seed"]),
-                case_hz=float(params["case_hz"]),
-                body_hz=float(params["body_hz"]),
-                cap_hz=float(params["cap_hz"]),
-                lpf_hz=float(params["lpf_hz"]),
-                keyup_s=float(params["keyup_s"]),
-                duration_s=float(params["duration_s"]),
-            )
-        if vpath.exists():
+        if _is_valid_wav(vpath):
             paths[name] = str(vpath)
+            continue
+
+        target = vpath
+        if not _synthesize_click(
+            target,
+            seed=int(params["seed"]),
+            case_hz=float(params["case_hz"]),
+            body_hz=float(params["body_hz"]),
+            cap_hz=float(params["cap_hz"]),
+            lpf_hz=float(params["lpf_hz"]),
+            keyup_s=float(params["keyup_s"]),
+            duration_s=float(params["duration_s"]),
+        ):
+            if fallback_dir is None:
+                fallback_dir = _writable_cache_dir() / "sounds"
+            target = fallback_dir / f"{name}.wav"
+            if not _is_valid_wav(target):
+                _synthesize_click(
+                    target,
+                    seed=int(params["seed"]),
+                    case_hz=float(params["case_hz"]),
+                    body_hz=float(params["body_hz"]),
+                    cap_hz=float(params["cap_hz"]),
+                    lpf_hz=float(params["lpf_hz"]),
+                    keyup_s=float(params["keyup_s"]),
+                    duration_s=float(params["duration_s"]),
+                )
+        if _is_valid_wav(target):
+            paths[name] = str(target)
     return paths
 
 

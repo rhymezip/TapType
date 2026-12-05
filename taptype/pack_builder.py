@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -17,11 +18,18 @@ from .packs import (
     validate_pack_dict,
 )
 
+_SAFE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
 
 def _normalize_id(raw: str, field_name: str) -> str:
     norm = raw.strip().lower().replace(" ", "_")
     if not norm:
         raise ValueError(f"{field_name} cannot be empty")
+    if not _SAFE_ID_RE.match(norm):
+        raise ValueError(
+            f"{field_name} must start with a letter or digit and contain only "
+            "lowercase letters, digits, underscores, or hyphens"
+        )
     return norm
 
 
@@ -138,7 +146,7 @@ def init_pack_template(
             "aliases": [],
             "flow": "shuffled",
             "charset": "unicode_alpha",
-            "words": ["ornek", "metin", "kelimeleri", "buraya", "ekleyin"],
+            "words": ["sample", "typing", "words", "go", "here"],
         }
         default_dest = user_packs_dir(user_dir) / "practice" / norm_mode / f"{norm_id}.json"
     elif kind == "dojo":

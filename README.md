@@ -155,8 +155,8 @@ taptype
 ### From Source (macOS / Linux)
 
 ```bash
-git clone https://github.com/taptype/taptype.git
-cd taptype
+git clone https://github.com/rhymezip/TapType.git
+cd TapType
 
 python3 -m venv venv
 source venv/bin/activate
@@ -180,8 +180,8 @@ python main.py
 **PowerShell:**
 
 ```powershell
-git clone https://github.com/taptype/taptype.git
-cd taptype
+git clone https://github.com/rhymezip/TapType.git
+cd TapType
 
 python -m venv venv
 venv\Scripts\Activate.ps1
@@ -192,8 +192,8 @@ python main.py
 **Command Prompt:**
 
 ```cmd
-git clone https://github.com/taptype/taptype.git
-cd taptype
+git clone https://github.com/rhymezip/TapType.git
+cd TapType
 
 python -m venv venv
 venv\Scripts\activate.bat

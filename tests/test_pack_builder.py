@@ -184,3 +184,14 @@ class PackBuilderAndUnicodeTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(captured["kwargs"]["start_screen"], "learn")
         self.assertEqual(captured["kwargs"]["learn_stage"], "01")
+
+    def test_pack_builder_rejects_unsafe_ids(self) -> None:
+        from taptype.pack_builder import build_practice_pack_from_text, init_pack_template
+
+        for bad_id in ("../escape", "foo/bar", "a\\b", ".hidden", ""):
+            with self.assertRaises(ValueError):
+                build_practice_pack_from_text("hello world", pack_id=bad_id)
+            with self.assertRaises(ValueError):
+                build_practice_pack_from_text("hello world", mode=bad_id, pack_id="ok")
+            with self.assertRaises(ValueError):
+                init_pack_template("practice", bad_id, user_dir=self.packs_dir)

@@ -150,3 +150,61 @@ class SoundTests(unittest.TestCase):
         self.assertEqual(list(out), [32767, -32768, 0, 0])
         self.assertEqual(len(sound._mixer_voices), 0)
         self.assertIsNone(sound._mix_frames(4))
+
+    def test_wheel_bundled_sounds_used_without_synthesis(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            site_packages = Path(tmpdir).resolve() / "site-packages"
+            pkg_dir = site_packages / "taptype"
+            sounds_dir = pkg_dir / "assets" / "sounds"
+            sounds_dir.mkdir(parents=True)
+            fake_file = pkg_dir / "sound.py"
+            fake_file.write_text("", encoding="utf-8")
+
+            expected_names = ("space", "backspace", "enter", *(f"key_{i}" for i in range(5)))
+            for name in expected_names:
+                (sounds_dir / f"{name}.wav").write_bytes(b"RIFF" + b"\x00" * 200)
+
+            with patch.object(sound, "__file__", str(fake_file)), patch.object(
+                sound, "_initialized", False
+            ), patch.object(sound, "_click_path", None), patch.object(
+                sound, "_variant_paths", {}
+            ), patch.object(
+                sound, "_synthesize_click", side_effect=AssertionError("should not synthesize")
+            ), patch.object(sound, "_preload_audio_buffers"), patch.object(
+                sound, "_aq_init"
+            ), patch.object(sound, "_pulse_init"):
+                primary = sound.ensure_sound()
+                resolved_variants = dict(sound._variant_paths)
+
+            self.assertEqual(primary, str(sounds_dir / "key_0.wav"))
+            self.assertEqual(set(resolved_variants.keys()), set(expected_names))
+            for name, resolved in resolved_variants.items():
+                self.assertEqual(resolved, str(sounds_dir / f"{name}.wav"))
+            self.assertFalse((site_packages / "assets").exists())
+
+    def test_missing_variant_falls_back_to_cache_when_bundled_unwritable(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir).resolve()
+            pkg_dir = root / "site-packages" / "taptype"
+            sounds_dir = pkg_dir / "assets" / "sounds"
+            cache_dir = root / "cache"
+            sounds_dir.mkdir(parents=True)
+            fake_file = pkg_dir / "sound.py"
+            fake_file.write_text("", encoding="utf-8")
+            (sounds_dir / "key_0.wav").write_bytes(b"RIFF" + b"\x00" * 200)
+
+            real_synth = sound._synthesize_click
+
+            def fail_on_bundled(path: Path, **kwargs) -> bool:
+                if path.parent == sounds_dir:
+                    return False
+                return real_synth(path, **kwargs)
+
+            with patch.object(sound, "__file__", str(fake_file)), patch.object(
+                sound, "_writable_cache_dir", return_value=cache_dir
+            ), patch.object(sound, "_synthesize_click", side_effect=fail_on_bundled):
+                variants = sound._ensure_variants(sounds_dir / "key_0.wav")
+
+            self.assertEqual(variants["key_0"], str(sounds_dir / "key_0.wav"))
+            self.assertTrue(Path(variants["space"]).is_file())
+            self.assertEqual(Path(variants["space"]).parent, cache_dir / "sounds")
