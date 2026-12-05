@@ -1,18 +1,10 @@
-"""Tests for taptype.code_words and taptype.modes (2-level mode/submode registry)."""
+"""Tests for taptype.packs code pools and taptype.modes (2-level mode/submode registry)."""
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
 import unittest
+from dataclasses import FrozenInstanceError
 
-from taptype.code_words import (
-    CODE_EXTENDED_WORDS_BY_LANG,
-    CODE_FULL_WORDS_BY_LANG,
-    CODE_LANGUAGES,
-    CODE_WORD_COUNT,
-    CODE_WORDS,
-    CODE_WORDS_BY_LANG,
-)
 from taptype.modes import (
     DEFAULT_MODE_ID,
     MODES,
@@ -26,7 +18,20 @@ from taptype.modes import (
     step_submode,
     submode_ids,
 )
-from taptype.words import WORDS, WORDS_200, WORDS_5K, generate_sequence
+from taptype.packs import CANONICAL_CODE_LANGUAGES, load_practice_packs
+from taptype.words import WORDS, WORDS_5K, WORDS_200, generate_sequence
+
+_BUILTIN_CODE_PACKS = {
+    p.id: p for p in load_practice_packs(include_user=False) if p.mode == "code"
+}
+CODE_LANGUAGES = CANONICAL_CODE_LANGUAGES
+CODE_WORDS_BY_LANG = {lang: _BUILTIN_CODE_PACKS[lang].core_words for lang in CODE_LANGUAGES}
+CODE_EXTENDED_WORDS_BY_LANG = {
+    lang: _BUILTIN_CODE_PACKS[lang].extended_words for lang in CODE_LANGUAGES
+}
+CODE_FULL_WORDS_BY_LANG = {lang: _BUILTIN_CODE_PACKS[lang].words for lang in CODE_LANGUAGES}
+CODE_WORDS = get_submode("code", "all").words
+CODE_WORD_COUNT = len(CODE_WORDS)
 
 
 EXPECTED_LANGUAGES = (
@@ -164,12 +169,12 @@ class ModesRegistryTests(unittest.TestCase):
             sub = get_submode("code", lang)
             self.assertEqual(sub.words, CODE_FULL_WORDS_BY_LANG[lang])
 
-        self.assertEqual((get_submode("code", "cpp").label, get_submode("code", "cpp").short_label), ("c++", "c++"))
-        self.assertEqual((get_submode("code", "csharp").label, get_submode("code", "csharp").short_label), ("c#", "c#"))
-        self.assertEqual(
-            (get_submode("code", "react_native").label, get_submode("code", "react_native").short_label),
-            ("react native", "rn"),
-        )
+        cpp_sub = get_submode("code", "cpp")
+        self.assertEqual((cpp_sub.label, cpp_sub.short_label), ("c++", "c++"))
+        cs_sub = get_submode("code", "csharp")
+        self.assertEqual((cs_sub.label, cs_sub.short_label), ("c#", "c#"))
+        rn_sub = get_submode("code", "react_native")
+        self.assertEqual((rn_sub.label, rn_sub.short_label), ("react native", "rn"))
         self.assertEqual(get_submode("code", "python").short_label, "py")
 
     def test_mode_and_submode_dataclasses_are_frozen(self) -> None:
@@ -221,19 +226,24 @@ class ModesRegistryTests(unittest.TestCase):
         self.assertEqual(tuple(visited[:-1]), code_subs)
 
     def test_parse_mode_spec(self) -> None:
-        self.assertEqual(parse_mode_spec("english"), (get_mode("english"), get_submode("english", "standard")))
-        self.assertEqual(parse_mode_spec("code"), (get_mode("code"), get_submode("code", "all")))
-        self.assertEqual(parse_mode_spec("code:python"), (get_mode("code"), get_submode("code", "python")))
-        self.assertEqual(parse_mode_spec("code:c++"), (get_mode("code"), get_submode("code", "cpp")))
-        self.assertEqual(parse_mode_spec("code:react-native"), (get_mode("code"), get_submode("code", "react_native")))
-        self.assertEqual(parse_mode_spec("english:5k"), (get_mode("english"), get_submode("english", "5k")))
-        self.assertEqual(parse_mode_spec("code", "swift"), (get_mode("code"), get_submode("code", "swift")))
-        self.assertEqual(parse_mode_spec("CODE:python", "python"), (get_mode("code"), get_submode("code", "python")))
-
-        # Legacy aliases
-        self.assertEqual(parse_mode_spec("normal"), (get_mode("english"), get_submode("english", "standard")))
-        self.assertEqual(parse_mode_spec("english5k"), (get_mode("english"), get_submode("english", "5k")))
-        self.assertEqual(parse_mode_spec("normal", "5k"), (get_mode("english"), get_submode("english", "5k")))
+        cases = (
+            (("english",), ("english", "standard")),
+            (("code",), ("code", "all")),
+            (("code:python",), ("code", "python")),
+            (("code:c++",), ("code", "cpp")),
+            (("code:react-native",), ("code", "react_native")),
+            (("english:5k",), ("english", "5k")),
+            (("code", "swift"), ("code", "swift")),
+            (("CODE:python", "python"), ("code", "python")),
+            (("normal",), ("english", "standard")),
+            (("english5k",), ("english", "5k")),
+            (("normal", "5k"), ("english", "5k")),
+        )
+        for args, (exp_mode, exp_sub) in cases:
+            self.assertEqual(
+                parse_mode_spec(*args),
+                (get_mode(exp_mode), get_submode(exp_mode, exp_sub)),
+            )
 
         for bad_args in (
             ("unknown", None),

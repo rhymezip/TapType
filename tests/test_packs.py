@@ -11,8 +11,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from taptype import dojo, modes
-from taptype.code_words import CODE_LANGUAGES, CODE_WORDS_BY_LANG
 from taptype.packs import (
+    CANONICAL_CODE_LANGUAGES,
     SCHEMA_VERSION,
     clean_tokens,
     get_dojo_pack,
@@ -45,9 +45,10 @@ class PacksTests(unittest.TestCase):
         self.assertGreaterEqual(len(practice), 17)
         self.assertEqual(len(WORDS_200), 200)
         self.assertGreater(len(WORDS_5K), 5000)
-        self.assertEqual(len(CODE_LANGUAGES), 15)
-        for lang in CODE_LANGUAGES:
-            self.assertGreater(len(CODE_WORDS_BY_LANG[lang]), 0)
+        self.assertEqual(len(CANONICAL_CODE_LANGUAGES), 15)
+        code_packs = {p.id: p for p in practice if p.mode == "code"}
+        for lang in CANONICAL_CODE_LANGUAGES:
+            self.assertGreater(len(code_packs[lang].core_words), 0)
 
         dojo_packs = load_dojo_packs(include_user=False)
         self.assertIn("default", dojo_packs)

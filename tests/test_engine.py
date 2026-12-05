@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import unittest
 
-from taptype.code_words import CODE_FULL_WORDS_BY_LANG, CODE_WORDS
 from taptype.engine import (
     INITIAL_WORDS,
     MAX_EXTRA_CHARS,
@@ -16,8 +15,8 @@ from taptype.engine import (
     compute_final_stats,
     visible_correct_chars,
 )
-from taptype.modes import DEFAULT_MODE_ID, get_mode, get_submode
-from taptype.words import WORDS, WORDS_200, WORDS_5K, WORDS_200, WORDS_5K
+from taptype.modes import get_mode, get_submode
+from taptype.words import WORDS, WORDS_5K, WORDS_200
 
 
 def _fixed_words(n: int) -> list[str]:
@@ -169,7 +168,7 @@ class EngineTests(unittest.TestCase):
 
     def test_session_code_mode_and_replenish(self) -> None:
         session = TypingSession(mode_id="code", submode_id="python")
-        py_set = set(CODE_FULL_WORDS_BY_LANG["python"])
+        py_set = set(get_submode("code", "python").words)
         self.assertEqual(session.mode_id, "code")
         self.assertEqual(session.submode_id, "python")
         self.assertEqual(session.active_mode, get_mode("code"))
@@ -210,12 +209,12 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(session.cur_word, 0)
         self.assertEqual(session.total_keystrokes, 0)
         self.assertGreater(session.words_version, prev_version)
-        self.assertTrue(set(session.words).issubset(set(CODE_WORDS)))
+        self.assertTrue(set(session.words).issubset(set(get_submode("code", "all").words)))
 
         # Step code sub-mode forward to python and backward with wrap-around
         self.assertEqual(session.step_submode(1).id, "python")
         self.assertEqual(session.submode_id, "python")
-        self.assertTrue(set(session.words).issubset(set(CODE_FULL_WORDS_BY_LANG["python"])))
+        self.assertTrue(set(session.words).issubset(set(get_submode("code", "python").words)))
         self.assertEqual(session.step_submode(-1).id, "all")
         self.assertEqual(session.step_submode(-1).id, "sql")
         self.assertEqual(session.step_submode(1).id, "all")
@@ -260,7 +259,9 @@ class EngineTests(unittest.TestCase):
 
         # Engine also cleanly accepts uppercase, underscores, dots, colons, and symbols
         symbol_tokens = ["std::vector", "FlatList", "console.log", "use_state", "#define", "$var"]
-        sym_session = TypingSession(word_generator=lambda n: (symbol_tokens * ((n // len(symbol_tokens)) + 1))[:n])
+        sym_session = TypingSession(
+            word_generator=lambda n: (symbol_tokens * ((n // len(symbol_tokens)) + 1))[:n]
+        )
         for idx, tok in enumerate(symbol_tokens):
             for ch in tok:
                 accepted, correct = sym_session.type_char(ch, now=2.0 + idx)
