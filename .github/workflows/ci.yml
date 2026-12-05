@@ -49,4 +49,19 @@ jobs:
           python -m pip install build twine
           python -m build
           twine check dist/*
-          python -c "import glob, zipfile; z = zipfile.ZipFile(glob.glob('dist/*.whl')[0]); names = set(z.namelist()); assert 'taptype/data/dojo/default.json' in names; assert any(n.startswith('taptype/assets/sounds/') for n in names)"
+          python - <<'EOF'
+          import glob, zipfile
+          z = zipfile.ZipFile(glob.glob("dist/*.whl")[0])
+          names = set(z.namelist())
+          assert "taptype/data/dojo/default.json" in names
+          assert "taptype/assets/sounds/key_0.wav" in names
+          assert "taptype/assets/sounds/space.wav" in names
+          assert not any(
+              n.endswith(".DS_Store") or "__pycache__" in n or n.endswith(".pyc") or n == "taptype/assets/click.wav"
+              for n in names
+          ), f"Unexpected artifact in wheel: {names}"
+          EOF
+          python -m venv /tmp/wheel-venv
+          /tmp/wheel-venv/bin/pip install --no-deps dist/*.whl
+          /tmp/wheel-venv/bin/python -c "import taptype.sound; print(taptype.sound.__file__)"
+          rm -rf /tmp/wheel-venv

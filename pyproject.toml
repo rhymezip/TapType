@@ -50,6 +50,13 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["taptype"]
+exclude = [
+  "**/.DS_Store",
+  "**/__pycache__",
+  "**/*.pyc",
+  "**/*.pyo",
+  "taptype/assets/click.wav",
+]
 
 [tool.hatch.build.targets.wheel.force-include]
 "assets/sounds" = "taptype/assets/sounds"
@@ -64,6 +71,13 @@ include = [
   "/README.md",
   "/LICENSE",
   "/pyproject.toml",
+]
+exclude = [
+  "**/.DS_Store",
+  "**/__pycache__",
+  "**/*.pyc",
+  "**/*.pyo",
+  "/assets/click.wav",
 ]
 
 [tool.pytest.ini_options]

@@ -28,7 +28,12 @@ Thumbs.db
 # Runtime artifacts
 .history.json
 click.wav
+assets/click.wav
+packaging-out/
 /tmp/
+
+# Backups
+*.bak
 
 # Editors
 .vscode/

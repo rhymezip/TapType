@@ -1,4 +1,4 @@
-.PHONY: venv install dev run test lint typecheck check clean uninstall
+.PHONY: venv install dev run test lint typecheck check clean uninstall purge
 
 PY ?= python3
 VENV := venv
@@ -33,11 +33,15 @@ check:
 
 clean:
 	rm -rf __pycache__ taptype/__pycache__ .pytest_cache .ruff_cache .mypy_cache
-	rm -rf build dist *.egg-info .coverage htmlcov coverage.xml
+	rm -rf build dist packaging-out *.egg-info .coverage htmlcov coverage.xml
 	rm -f assets/click.wav /tmp/taptype_click.wav
-	find . -name "*.pyc" -delete
+	find . -not -path "./$(VENV)/*" -name "*.pyc" -delete
 
 uninstall:
 	rm -rf $(VENV)
 	rm -rf ~/.cache/taptype
-	@echo "✓ venv and cache removed"
+	@echo "✓ venv and ~/.cache/taptype removed"
+
+purge: clean uninstall
+	rm -rf ~/.config/taptype
+	@echo "✓ venv, build artifacts, ~/.cache/taptype, and ~/.config/taptype removed"
