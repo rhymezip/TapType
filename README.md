@@ -332,7 +332,7 @@ taptype/
 │   ├── sound.py               # Polyphonic RAM mixer & platform audio backends
 │   ├── theme.py               # Serika Dark 256-color palette, finger & heatmap pairs
 │   └── words.py               # English pools & sequence generator (from JSON)
-├── ├── tests/                     # Comprehensive unit, Dojo, progress, theme & CLI tests
+├── tests/                     # Comprehensive unit, Dojo, progress, theme & CLI tests
 ├── CHANGELOG.md               # Release history
 ├── LICENSE                    # MIT License
 ├── Makefile                   # venv, dev, test, lint, typecheck, check, clean, uninstall, purge

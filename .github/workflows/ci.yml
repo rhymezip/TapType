@@ -42,6 +42,7 @@ jobs:
           python -m taptype --version
           taptype --version
           taptype pack list
+          taptype clean --dry-run
 
       - name: Verify wheel and sdist build
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
