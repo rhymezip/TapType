@@ -1,22 +1,24 @@
-"""Extensible 2-level typing mode and sub-mode registry for taptype."""
+"""Extensible 2-level typing mode and sub-mode registry backed by JSON packs."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
-from .code_words import CODE_FULL_WORDS_BY_LANG, CODE_LANGUAGES, CODE_WORDS
-from .words import WORDS_200, WORDS_5K
+from .packs import PracticePack, clean_tokens, load_practice_packs
 
 
 @dataclass(frozen=True)
 class SubMode:
-    """Selectable vocabulary pool within a main typing mode."""
+    """Selectable vocabulary pool or sequential passage within a main typing mode."""
 
     id: str
     label: str
     short_label: str
     description: str
     words: tuple[str, ...]
+    flow: str = "shuffled"
+    charset: str = "ascii_alpha"
 
 
 @dataclass(frozen=True)
@@ -44,93 +46,112 @@ class TypingMode:
         return self.default_submode.words
 
 
-_CODE_LANG_META: dict[str, tuple[str, str]] = {
-    "python": ("python", "py"),
-    "javascript": ("javascript", "js"),
-    "typescript": ("typescript", "ts"),
-    "cpp": ("c++", "c++"),
-    "c": ("c", "c"),
-    "csharp": ("c#", "c#"),
-    "java": ("java", "java"),
-    "swift": ("swift", "swift"),
-    "kotlin": ("kotlin", "kt"),
-    "react_native": ("react native", "rn"),
-    "html": ("html", "html"),
-    "css": ("css", "css"),
-    "go": ("go", "go"),
-    "rust": ("rust", "rs"),
-    "sql": ("sql", "sql"),
-}
-
-_CODE_SUBMODES: tuple[SubMode, ...] = (
-    SubMode(
-        id="all",
-        label="all",
-        short_label="all",
-        description="Core everyday tokens across all 15 programming languages",
-        words=CODE_WORDS,
-    ),
-    *(
-        SubMode(
-            id=lang,
-            label=_CODE_LANG_META[lang][0],
-            short_label=_CODE_LANG_META[lang][1],
-            description=f"Core and extended {_CODE_LANG_META[lang][0]} programming vocabulary",
-            words=CODE_FULL_WORDS_BY_LANG[lang],
-        )
-        for lang in CODE_LANGUAGES
-    ),
-)
-
 DEFAULT_MODE_ID: str = "english"
 
-MODES: tuple[TypingMode, ...] = (
-    TypingMode(
-        id="english",
-        label="english",
-        short_label="eng",
-        description="English word pools",
-        submodes=(
-            SubMode(
-                id="standard",
-                label="standard",
-                short_label="std",
-                description="Classic 200 high-frequency English words (Monkeytype standard)",
-                words=WORDS_200,
-            ),
-            SubMode(
-                id="5k",
-                label="5k",
-                short_label="5k",
-                description="Expanded 5,000+ lowercase English vocabulary",
-                words=WORDS_5K,
-            ),
-        ),
-        default_submode_id="standard",
-    ),
-    TypingMode(
-        id="code",
-        label="code",
-        short_label="code",
-        description="Programming keywords, types, hooks, and commands",
-        submodes=_CODE_SUBMODES,
-        default_submode_id="all",
-    ),
-)
-
-_MODES_BY_ID: dict[str, TypingMode] = {mode.id: mode for mode in MODES}
 _LEGACY_MODE_ALIASES: dict[str, tuple[str, str]] = {
     "normal": ("english", "standard"),
     "english5k": ("english", "5k"),
 }
-_SUBMODE_ALIASES: dict[str, dict[str, str]] = {
-    "code": {
-        "c++": "cpp",
-        "c#": "csharp",
-        "react-native": "react_native",
-        "react native": "react_native",
-    },
-}
+
+MODES: tuple[TypingMode, ...] = ()
+_MODES_BY_ID: dict[str, TypingMode] = {}
+_SUBMODE_ALIASES: dict[str, dict[str, str]] = {}
+
+
+def _build_modes_from_packs(
+    packs: tuple[PracticePack, ...],
+) -> tuple[tuple[TypingMode, ...], dict[str, dict[str, str]]]:
+    grouped: dict[str, list[PracticePack]] = {}
+    for pack in packs:
+        grouped.setdefault(pack.mode, []).append(pack)
+
+    mode_order: list[str] = []
+    for canonical in ("english", "code"):
+        if canonical in grouped:
+            mode_order.append(canonical)
+    for mode_id in sorted(grouped):
+        if mode_id not in mode_order:
+            mode_order.append(mode_id)
+
+    modes_list: list[TypingMode] = []
+    aliases_by_mode: dict[str, dict[str, str]] = {}
+
+    for mode_id in mode_order:
+        mode_packs = grouped[mode_id]
+        first = mode_packs[0]
+        submodes: list[SubMode] = []
+        mode_aliases: dict[str, str] = {}
+
+        if mode_id == "code":
+            all_core = clean_tokens(
+                (tok for p in mode_packs for tok in p.core_words),
+                charset="ascii_alpha",
+                deduplicate=True,
+            )
+            submodes.append(
+                SubMode(
+                    id="all",
+                    label="all",
+                    short_label="all",
+                    description="Core everyday tokens across all 15 programming languages",
+                    words=all_core,
+                    flow="shuffled",
+                    charset="ascii_alpha",
+                )
+            )
+
+        for pack in mode_packs:
+            submodes.append(
+                SubMode(
+                    id=pack.id,
+                    label=pack.label,
+                    short_label=pack.short_label,
+                    description=pack.description,
+                    words=pack.words,
+                    flow=pack.flow,
+                    charset=pack.charset,
+                )
+            )
+            for alias in pack.aliases:
+                mode_aliases[alias] = pack.id
+
+        if mode_aliases:
+            aliases_by_mode[mode_id] = mode_aliases
+
+        sub_ids = {s.id for s in submodes}
+        if mode_id == "english" and "standard" in sub_ids:
+            default_sub = "standard"
+        elif mode_id == "code" and "all" in sub_ids:
+            default_sub = "all"
+        else:
+            default_sub = submodes[0].id
+
+        modes_list.append(
+            TypingMode(
+                id=mode_id,
+                label=first.mode_label,
+                short_label=first.mode_short_label,
+                description=first.mode_description,
+                submodes=tuple(submodes),
+                default_submode_id=default_sub,
+            )
+        )
+
+    return tuple(modes_list), aliases_by_mode
+
+
+def reload_modes(user_dir: Path | None = None) -> tuple[TypingMode, ...]:
+    """Reload mode and sub-mode definitions from built-in and user JSON packs."""
+    global MODES, _MODES_BY_ID, _SUBMODE_ALIASES
+    packs = load_practice_packs(user_dir=user_dir, include_user=True)
+    modes, aliases = _build_modes_from_packs(packs)
+    MODES = modes
+    _MODES_BY_ID = {mode.id: mode for mode in MODES}
+    _SUBMODE_ALIASES = aliases
+    return MODES
+
+
+reload_modes()
 
 
 def mode_ids() -> tuple[str, ...]:

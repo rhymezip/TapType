@@ -3,24 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 import random
 import statistics
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from .packs import DojoPack, DojoStageSpec, get_dojo_pack
 from .words import WORDS_200, WORDS_5K
 
 ERROR_FLASH_DURATION_S: float = 0.18
-WARMUP_DURATION_S: float = 60.0
-WARMUP_PHASE_SECONDS: float = 15.0
 TIMED_DURATION_S: float = 60.0
 RUN_MODES: Tuple[str, ...] = ("drill", "timed", "endless")
 
-WARMUP_PHASE_FOCUS_KEYS: Tuple[Tuple[str, ...], ...] = (
-    ("f", "j", "d", "k"),
-    tuple("asdfghjkl;"),
-    tuple("ertuiyopasdfghjklcvbnm"),
-    tuple("abcdefghijklmnopqrstuvwxyz"),
-)
+WARMUP_DURATION_S: float = 60.0
+WARMUP_PHASE_SECONDS: float = 15.0
+WARMUP_PHASE_FOCUS_KEYS: Tuple[Tuple[str, ...], ...] = ()
 
 LEFT_ROWS: Tuple[Tuple[str, ...], ...] = (
     ("q", "w", "e", "r", "t"),
@@ -142,171 +139,168 @@ class DojoStage:
     adaptive: bool = False
 
 
-DOJO_STAGES: Tuple[DojoStage, ...] = (
-    DojoStage(
-        id="00",
-        slug="warmup",
-        title="00 · WARMUP",
-        subtitle="60s 4-phase progressive hand warmer",
-        is_warmup=True,
-        duration_s=WARMUP_DURATION_S,
-        target_chars=0,
-        focus_keys=tuple("asdfghjkl;"),
-    ),
-    DojoStage(
-        id="01",
-        slug="fj",
-        title="01 · f j",
-        subtitle="index finger home anchors",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=80,
-        focus_keys=("f", "j"),
-    ),
-    DojoStage(
-        id="02",
-        slug="dk",
-        title="02 · d k",
-        subtitle="middle finger anchors & rhythm",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=85,
-        focus_keys=("d", "k", "f", "j"),
-    ),
-    DojoStage(
-        id="03",
-        slug="sl",
-        title="03 · s l",
-        subtitle="ring finger control",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=90,
-        focus_keys=("s", "l", "d", "k", "f", "j"),
-    ),
-    DojoStage(
-        id="04",
-        slug="a;",
-        title="04 · a ;",
-        subtitle="pinky anchors & full home row",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=90,
-        focus_keys=("a", ";", "s", "l", "d", "k", "f", "j"),
-    ),
-    DojoStage(
-        id="05",
-        slug="gh",
-        title="05 · g h",
-        subtitle="index inner reach",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=95,
-        focus_keys=("g", "h", "f", "j", "a", "s", "d", "k", "l"),
-    ),
-    DojoStage(
-        id="06",
-        slug="home_row",
-        title="06 · home row",
-        subtitle="real English words on home row",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=100,
-        focus_keys=tuple("asdfghjkl"),
-    ),
-    DojoStage(
-        id="07",
-        slug="left_hand",
-        title="07 · left hand",
-        subtitle="left hand isolation & strength",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=100,
-        focus_keys=tuple("qwertasdfgzxcvb"),
-    ),
-    DojoStage(
-        id="08",
-        slug="right_hand",
-        title="08 · right hand",
-        subtitle="right hand isolation & strength",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=100,
-        focus_keys=tuple("yuiophjklnm"),
-    ),
-    DojoStage(
-        id="09",
-        slug="top_row",
-        title="09 · top row",
-        subtitle="top row reaches & home row links",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=110,
-        focus_keys=tuple("qwertyuiopasdfghjkl"),
-    ),
-    DojoStage(
-        id="10",
-        slug="bottom_row",
-        title="10 · bottom row",
-        subtitle="bottom row reaches & home row links",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=110,
-        focus_keys=tuple("zxcvbnmasdfghjkl"),
-    ),
-    DojoStage(
-        id="11",
-        slug="alternation",
-        title="11 · alternation",
-        subtitle="left <-> right cross-hand flow",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=115,
-        focus_keys=tuple("abcdefghijklmnopqrstuvwxyz"),
-    ),
-    DojoStage(
-        id="12",
-        slug="full_flow",
-        title="12 · full flow",
-        subtitle="adaptive full-keyboard fluency",
-        is_warmup=False,
-        duration_s=None,
-        target_chars=120,
-        focus_keys=tuple("abcdefghijklmnopqrstuvwxyz"),
-        adaptive=True,
-    ),
-)
+DOJO_STAGES: Tuple[DojoStage, ...] = ()
+_STAGE_BY_ID: Dict[str, DojoStage] = {}
+_STAGE_SPECS_BY_ID: Dict[str, DojoStageSpec] = {}
+_STAGE_ALIASES: Dict[str, str] = {}
+_WARMUP_PHASE_LABELS: Tuple[str, ...] = ()
+_STAGE_PATTERN_POOLS: Dict[str, Tuple[str, ...]] = {}
+_STAGE_WORD_POOLS: Dict[str, Tuple[str, ...]] = {}
+_WARMUP_PHASE_POOLS: Dict[int, Tuple[str, ...]] = {}
+ACTIVE_DOJO_PACK: Optional[DojoPack] = None
 
-_STAGE_BY_ID: Dict[str, DojoStage] = {s.id: s for s in DOJO_STAGES}
 
-_STAGE_ALIASES: Dict[str, str] = {
-    "warmup": "00",
-    "fj": "01",
-    "dk": "02",
-    "sl": "03",
-    "a;": "04",
-    "gh": "05",
-    "home": "06",
-    "homerow": "06",
-    "home_row": "06",
-    "left": "07",
-    "lefthand": "07",
-    "left_hand": "07",
-    "right": "08",
-    "righthand": "08",
-    "right_hand": "08",
-    "top": "09",
-    "toprow": "09",
-    "top_row": "09",
-    "bottom": "10",
-    "bottomrow": "10",
-    "bottom_row": "10",
-    "alt": "11",
-    "alternation": "11",
-    "flow": "12",
-    "full": "12",
-    "fullflow": "12",
-    "full_flow": "12",
-}
+def _dedupe_allowed(words: Sequence[str], *, allow_any_printable: bool = False) -> Tuple[str, ...]:
+    seen: set[str] = set()
+    out: List[str] = []
+    for w in words:
+        if not w or w in seen:
+            continue
+        if allow_any_printable:
+            if all(ch.isprintable() and not ch.isspace() for ch in w):
+                seen.add(w)
+                out.append(w)
+        elif all(ch in ALLOWED_DRILL_CHARS and ch != " " for ch in w):
+            seen.add(w)
+            out.append(w)
+    return tuple(out)
+
+
+_FULL_FLOW_POOL: Tuple[str, ...] = _dedupe_allowed(list(WORDS_200) + list(WORDS_5K))
+
+
+def _filter_keyset_pool(
+    base_words: Sequence[str],
+    curated_words: Sequence[str],
+    *,
+    allowed_keys: str,
+    required_any_keys: str = "",
+    min_required_keys: str = "",
+    min_required_count: int = 0,
+    min_len: int = 1,
+    max_len: int = 32,
+) -> Tuple[str, ...]:
+    allowed_set = frozenset(allowed_keys)
+    req_any_set = frozenset(required_any_keys)
+    min_req_set = frozenset(min_required_keys)
+    candidates: List[str] = []
+    for w in list(base_words) + list(curated_words):
+        if not (min_len <= len(w) <= max_len):
+            continue
+        if allowed_set and not set(w).issubset(allowed_set):
+            continue
+        if req_any_set and not any(ch in req_any_set for ch in w):
+            continue
+        if min_req_set and min_required_count > 0:
+            if sum(1 for ch in w if ch in min_req_set) < min_required_count:
+                continue
+        candidates.append(w)
+    allow_any = bool(allowed_set - ALLOWED_DRILL_CHARS)
+    return _dedupe_allowed(candidates, allow_any_printable=allow_any)
+
+
+def reload_dojo(pack_id: str = "default", user_dir: Optional[Path] = None) -> DojoPack:
+    """Load a Dojo curriculum pack by ID and rebuild active stage globals."""
+    global ACTIVE_DOJO_PACK, DOJO_STAGES, WARMUP_DURATION_S, WARMUP_PHASE_SECONDS
+    global WARMUP_PHASE_FOCUS_KEYS, _STAGE_BY_ID, _STAGE_SPECS_BY_ID, _STAGE_ALIASES
+    global _WARMUP_PHASE_LABELS, _STAGE_PATTERN_POOLS, _STAGE_WORD_POOLS, _WARMUP_PHASE_POOLS
+
+    pack = get_dojo_pack(pack_id, user_dir=user_dir)
+    ACTIVE_DOJO_PACK = pack
+    WARMUP_DURATION_S = pack.warmup_duration_s
+    WARMUP_PHASE_SECONDS = pack.warmup_phase_seconds
+
+    stages: List[DojoStage] = []
+    specs_by_id: Dict[str, DojoStageSpec] = {}
+    aliases: Dict[str, str] = {}
+    pattern_pools: Dict[str, Tuple[str, ...]] = {}
+    word_pools: Dict[str, Tuple[str, ...]] = {}
+
+    for spec in pack.stages:
+        stage = DojoStage(
+            id=spec.id,
+            slug=spec.slug,
+            title=spec.title,
+            subtitle=spec.subtitle,
+            is_warmup=spec.is_warmup,
+            duration_s=spec.duration_s,
+            target_chars=spec.target_chars,
+            focus_keys=spec.focus_keys,
+            adaptive=spec.adaptive,
+        )
+        stages.append(stage)
+        specs_by_id[spec.id] = spec
+        aliases[spec.slug.lower().replace("-", "_").replace(" ", "_")] = spec.id
+        for alias in spec.aliases:
+            aliases[alias.replace("-", "_").replace(" ", "_")] = spec.id
+
+        if spec.generator == "pattern_pool":
+            pattern_pools[spec.id] = spec.patterns
+        elif spec.generator == "keyset_filter":
+            word_pools[spec.id] = _filter_keyset_pool(
+                WORDS_5K,
+                spec.curated_words,
+                allowed_keys=spec.allowed_keys,
+                required_any_keys=spec.required_any_keys,
+                min_required_keys=spec.min_required_keys,
+                min_required_count=spec.min_required_count,
+                min_len=spec.min_len,
+                max_len=spec.max_len,
+            )
+        elif spec.generator == "alternating":
+            word_pools[spec.id] = _dedupe_allowed(
+                [
+                    w
+                    for w in WORDS_5K
+                    if spec.min_len <= len(w) <= spec.max_len and is_alternating_word(w)
+                ]
+            )
+        elif spec.generator == "custom_text":
+            word_pools[spec.id] = spec.custom_words
+
+    warmup_labels: List[str] = []
+    warmup_focus: List[Tuple[str, ...]] = []
+    warmup_pools: Dict[int, Tuple[str, ...]] = {}
+    for idx, phase in enumerate(pack.warmup_phases):
+        warmup_labels.append(phase.label)
+        warmup_focus.append(phase.focus_keys)
+        if phase.source_stage and phase.source_stage in pattern_pools:
+            warmup_pools[idx] = pattern_pools[phase.source_stage]
+        elif phase.source_stage and phase.source_stage in word_pools:
+            warmup_pools[idx] = word_pools[phase.source_stage]
+        elif phase.generator == "keyset_filter":
+            pool = _filter_keyset_pool(
+                WORDS_5K,
+                (),
+                allowed_keys=phase.allowed_keys,
+                required_any_keys=phase.required_any_keys,
+                min_len=phase.min_len,
+                max_len=phase.max_len,
+            )
+            if not pool and phase.fallback_stage:
+                pool = word_pools.get(phase.fallback_stage, ())
+            warmup_pools[idx] = pool
+        elif phase.source_practice:
+            warmup_pools[idx] = WORDS_200
+
+    DOJO_STAGES = tuple(stages)
+    _STAGE_BY_ID = {s.id: s for s in DOJO_STAGES}
+    _STAGE_SPECS_BY_ID = specs_by_id
+    _STAGE_ALIASES = aliases
+    _WARMUP_PHASE_LABELS = tuple(warmup_labels) or ("1/1 · warmup",)
+    WARMUP_PHASE_FOCUS_KEYS = tuple(warmup_focus) or (tuple("asdfghjkl;"),)
+    _STAGE_PATTERN_POOLS = pattern_pools
+    _STAGE_WORD_POOLS = word_pools
+    _WARMUP_PHASE_POOLS = warmup_pools
+    return pack
+
+
+def set_active_dojo_pack(pack_id: str, user_dir: Optional[Path] = None) -> DojoPack:
+    """Activate a Dojo curriculum pack by ID."""
+    return reload_dojo(pack_id=pack_id, user_dir=user_dir)
+
+
+reload_dojo("default")
 
 
 def get_stage(spec: str) -> DojoStage:
@@ -334,29 +328,17 @@ def step_stage(stage_id: str, delta: int = 1) -> DojoStage:
     return DOJO_STAGES[(idx + delta) % len(DOJO_STAGES)]
 
 
-_WARMUP_PHASE_LABELS: Tuple[str, ...] = (
-    "1/4 · anchors (f j d k)",
-    "2/4 · home row balance",
-    "3/4 · top & bottom reaches",
-    "4/4 · full flow",
-)
-
-
 def warmup_phase_for_elapsed(elapsed: float) -> Tuple[int, str]:
-    """Return (phase_index 0..3, label) for a given elapsed time in 00 · WARMUP."""
-    if elapsed < WARMUP_PHASE_SECONDS:
-        idx = 0
-    elif elapsed < WARMUP_PHASE_SECONDS * 2:
-        idx = 1
-    elif elapsed < WARMUP_PHASE_SECONDS * 3:
-        idx = 2
-    else:
-        idx = 3
+    """Return (phase_index, label) for a given elapsed time in 00 · WARMUP."""
+    count = len(_WARMUP_PHASE_LABELS)
+    if count <= 1 or WARMUP_PHASE_SECONDS <= 0:
+        return 0, _WARMUP_PHASE_LABELS[0]
+    idx = min(count - 1, max(0, int(elapsed // WARMUP_PHASE_SECONDS)))
     return idx, _WARMUP_PHASE_LABELS[idx]
 
 
 def warmup_focus_keys(phase_idx: int) -> Tuple[str, ...]:
-    """Return the active focus keys for warmup phase index (clamped 0..3)."""
+    """Return the active focus keys for warmup phase index."""
     clamped = max(0, min(len(WARMUP_PHASE_FOCUS_KEYS) - 1, phase_idx))
     return WARMUP_PHASE_FOCUS_KEYS[clamped]
 
@@ -369,144 +351,6 @@ def next_run_mode(stage: DojoStage, current_mode: str) -> str:
     if current_mode not in order:
         return "drill"
     return order[(order.index(current_mode) + 1) % len(order)]
-
-
-# --- Curated & filtered word pools -------------------------------------------
-
-_CURATED_HOME_ROW: Tuple[str, ...] = (
-    "ask", "dad", "sad", "lad", "fad", "had", "has", "add", "all", "fall",
-    "flask", "salad", "glass", "flash", "glad", "half", "hall", "flag", "dash",
-    "ash", "lash", "gash", "hash", "sash", "slag", "hag", "lag", "jag",
-    "sag", "gas", "lass", "gall", "shall", "alfalfa", "gala", "saga",
-)
-
-_CURATED_LEFT_HAND: Tuple[str, ...] = (
-    "are", "art", "ate", "awe", "bad", "bag", "bar", "bat", "bed", "bee",
-    "beg", "bet", "cab", "cad", "car", "cat", "dab", "dad", "ear", "eat",
-    "era", "far", "fat", "fed", "fee", "few", "gas", "get", "had", "hat",
-    "rad", "rag", "rat", "raw", "red", "sad", "sat", "saw", "sea", "set",
-    "tab", "tag", "tar", "tea", "ted", "vet", "wad", "wag", "war", "was",
-    "wax", "web", "wed", "wet", "after", "agree", "area", "aware", "badge",
-    "based", "beard", "beast", "brace", "bread", "break", "breed", "brief",
-    "caged", "cared", "cases", "caste", "catch", "ceased", "craft", "crate",
-    "craze", "crest", "dated", "dealt", "draft", "eager", "edged", "erect",
-    "extra", "faced", "faded", "farce", "feast", "fever", "fewer", "fiber",
-    "gated", "gazed", "grade", "graft", "grate", "grave", "graze", "great",
-    "greed", "rated", "react", "saved", "scale", "scare", "serve", "staff",
-    "stage", "stare", "start", "state", "steed", "steer", "straw", "sweat",
-    "taste", "taxed", "trace", "trade", "treat", "verse", "wages", "waste",
-    "water", "weave", "zebra", "zest",
-)
-
-_CURATED_RIGHT_HAND: Tuple[str, ...] = (
-    "him", "hip", "hop", "hum", "ink", "inn", "ion", "joy", "jug", "kin",
-    "lip", "lop", "min", "mop", "mum", "nip", "non", "nun", "ohm", "oil",
-    "pin", "pip", "pop", "pun", "pup", "you", "yuck", "yuk", "hilly",
-    "holly", "hominy", "hook", "hoop", "hull", "hymn", "jolly", "jump",
-    "junk", "kill", "kiln", "kilo", "kink", "lily", "limp", "link", "lion",
-    "loin", "look", "loom", "loon", "loop", "lull", "lump", "milk", "mill",
-    "mink", "monk", "mono", "moon", "mull", "myopic", "noon", "noun", "null",
-    "only", "opinion", "pill", "pink", "plop", "ploy", "plum", "plump",
-    "poll", "polo", "poly", "pomp", "pony", "pool", "poop", "pulp", "pump",
-    "punk", "pupil", "union", "upon", "yolk", "yummy",
-)
-
-_CURATED_BOTTOM_ROW: Tuple[str, ...] = (
-    "back", "bad", "bag", "ban", "band", "bank", "cab", "call", "calm",
-    "came", "can", "cash", "cast", "clam", "clan", "dab", "dam",
-    "damp", "scan", "scam", "slab", "slam", "snack", "snag", "zag",
-    "jazz", "hack", "half", "hand", "hang", "lack", "lad", "lamb",
-    "land", "mad", "man", "mask", "mass", "nab", "nag", "van", "black",
-    "blank", "class", "flask", "glass", "small", "smack", "smash",
-)
-
-
-def _dedupe_allowed(words: Sequence[str]) -> Tuple[str, ...]:
-    seen: set[str] = set()
-    out: List[str] = []
-    for w in words:
-        if w and w not in seen and all(ch in ALLOWED_DRILL_CHARS and ch != " " for ch in w):
-            seen.add(w)
-            out.append(w)
-    return tuple(out)
-
-
-_HOME_WORD_POOL: Tuple[str, ...] = _dedupe_allowed(
-    [
-        w
-        for w in list(WORDS_5K) + list(_CURATED_HOME_ROW)
-        if 2 <= len(w) <= 8 and set(w).issubset(_HOME_SET - {";"})
-    ]
-)
-
-_LEFT_WORD_POOL: Tuple[str, ...] = _dedupe_allowed(
-    [
-        w
-        for w in list(WORDS_5K) + list(_CURATED_LEFT_HAND)
-        if 2 <= len(w) <= 8 and set(w).issubset(_LEFT_SET)
-    ]
-)
-
-_RIGHT_WORD_POOL: Tuple[str, ...] = _dedupe_allowed(
-    [
-        w
-        for w in list(WORDS_5K) + list(_CURATED_RIGHT_HAND)
-        if 2 <= len(w) <= 8 and set(w).issubset(_RIGHT_SET)
-    ]
-)
-
-_TOP_HOME_ALLOWED: frozenset[str] = _TOP_SET | (_HOME_SET - {";"})
-_TOP_WORD_POOL: Tuple[str, ...] = _dedupe_allowed(
-    [
-        w
-        for w in WORDS_5K
-        if 3 <= len(w) <= 8
-        and set(w).issubset(_TOP_HOME_ALLOWED)
-        and sum(1 for ch in w if ch in _TOP_SET) >= 2
-    ]
-)
-
-_BOTTOM_HOME_ALLOWED: frozenset[str] = _BOTTOM_SET | (_HOME_SET - {";"})
-_BOTTOM_WORD_POOL: Tuple[str, ...] = _dedupe_allowed(
-    [
-        w
-        for w in list(WORDS_5K) + list(_CURATED_BOTTOM_ROW)
-        if 2 <= len(w) <= 8
-        and set(w).issubset(_BOTTOM_HOME_ALLOWED)
-        and any(ch in _BOTTOM_SET for ch in w)
-    ]
-)
-
-_ALTERNATING_POOL: Tuple[str, ...] = _dedupe_allowed(
-    [w for w in WORDS_5K if 3 <= len(w) <= 9 and is_alternating_word(w)]
-)
-
-_FULL_FLOW_POOL: Tuple[str, ...] = _dedupe_allowed(list(WORDS_200) + list(WORDS_5K))
-
-_WARMUP_PHASE2_ALLOWED: frozenset[str] = frozenset(WARMUP_PHASE_FOCUS_KEYS[2])
-_WARMUP_PHASE2_POOL: Tuple[str, ...] = _dedupe_allowed(
-    [
-        w
-        for w in WORDS_5K
-        if 3 <= len(w) <= 8
-        and set(w).issubset(_WARMUP_PHASE2_ALLOWED)
-        and any(ch in _TOP_SET or ch in _BOTTOM_SET for ch in w)
-    ]
-)
-
-_STAGE_PATTERN_POOLS: Dict[str, Tuple[str, ...]] = {
-    "01": ("fj", "jf", "ff", "jj", "fjj", "jff", "fjf", "jfj", "ffjj", "jjff"),
-    "02": ("dk", "kd", "fj", "jf", "df", "jk", "fk", "jd", "fdk", "jfk", "dkf", "kfd"),
-    "03": ("sl", "ls", "dk", "fj", "sdf", "jkl", "lks", "dls", "fsl", "jls", "sldk"),
-    "04": (
-        "a;", ";a", "as", "l;", "a;s", "sl;", "fj;", "dk;", "ask", "all",
-        "sad", "lad", "fall", "a;l;", "asdf", "jkl;",
-    ),
-    "05": (
-        "gh", "hg", "fg", "jh", "fgh", "jhg", "gash", "glad", "half", "hall",
-        "flag", "dash", "hash", "flash", "glass", "hag", "lag", "jag",
-    ),
-}
 
 
 def _generate_tokens_to_length(
@@ -542,35 +386,21 @@ def generate_stage_text(
     warmup_phase: int = 0,
     weak_keys: Optional[frozenset[str]] = None,
 ) -> str:
-    """Generate clean lowercase drill text for `stage_id`."""
+    """Generate clean drill text for `stage_id`."""
     sid = get_stage(stage_id).id
-    if sid == "00":
-        if warmup_phase == 0:
-            pool: Sequence[str] = _STAGE_PATTERN_POOLS["02"]
-        elif warmup_phase == 1:
-            pool = _STAGE_PATTERN_POOLS["04"]
-        elif warmup_phase == 2:
-            pool = _WARMUP_PHASE2_POOL or _TOP_WORD_POOL
-        else:
-            pool = WORDS_200
+    spec = _STAGE_SPECS_BY_ID[sid]
+    if spec.generator == "warmup":
+        clamped = max(0, min(max(0, len(_WARMUP_PHASE_LABELS) - 1), warmup_phase))
+        pool: Sequence[str] = _WARMUP_PHASE_POOLS.get(clamped, WORDS_200)
         return _generate_tokens_to_length(pool, min_chars, rng)
 
-    if sid in _STAGE_PATTERN_POOLS:
-        return _generate_tokens_to_length(_STAGE_PATTERN_POOLS[sid], min_chars, rng)
-    if sid == "06":
-        return _generate_tokens_to_length(_HOME_WORD_POOL, min_chars, rng)
-    if sid == "07":
-        return _generate_tokens_to_length(_LEFT_WORD_POOL, min_chars, rng)
-    if sid == "08":
-        return _generate_tokens_to_length(_RIGHT_WORD_POOL, min_chars, rng)
-    if sid == "09":
-        return _generate_tokens_to_length(_TOP_WORD_POOL, min_chars, rng)
-    if sid == "10":
-        return _generate_tokens_to_length(_BOTTOM_WORD_POOL, min_chars, rng)
-    if sid == "11":
-        return _generate_tokens_to_length(_ALTERNATING_POOL, min_chars, rng)
+    if spec.generator == "pattern_pool":
+        return _generate_tokens_to_length(_STAGE_PATTERN_POOLS.get(sid, ()), min_chars, rng)
 
-    # 12 · full flow (supports adaptive weighting toward weak keys)
+    if spec.generator in ("keyset_filter", "alternating", "custom_text"):
+        return _generate_tokens_to_length(_STAGE_WORD_POOLS.get(sid, ()), min_chars, rng)
+
+    # full_flow (supports adaptive weighting toward weak keys)
     pool = _FULL_FLOW_POOL
     if weak_keys:
         weights = [4.0 if any(ch in weak_keys for ch in word) else 1.0 for word in pool]

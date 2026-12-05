@@ -54,6 +54,7 @@ packages = ["taptype"]
 include = [
   "/main.py",
   "/taptype",
+  "/taptype/data",
   "/assets/sounds",
   "/tests",
   "/README.md",
