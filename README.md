@@ -223,6 +223,37 @@ python main.py --version           # Print version
 
 ---
 
+## Upgrade, Uninstall & Cleanup
+
+### Upgrade or Uninstall
+
+| Method | Upgrade | Uninstall |
+|---|---|---|
+| `uv tool` | `uv tool upgrade taptype` | `uv tool uninstall taptype` |
+| `pipx` | `pipx upgrade taptype` | `pipx uninstall taptype` |
+| `pip` | `pip install --upgrade taptype` | `pip uninstall taptype` |
+| Homebrew | `brew upgrade taptype` | `brew uninstall taptype && brew untap rhymezip/tap` |
+| From source | `git pull && make venv` | `make uninstall` *(venv + cache)* or `make purge` *(+ `~/.config/taptype`)* |
+
+### Clean Runtime Cache & User Data (`taptype clean`)
+
+Run `taptype clean` **before** uninstalling to remove cached audio or user data cleanly:
+
+```bash
+taptype clean              # Remove runtime audio cache & temp WAVs (~/.cache/taptype); keeps progress & custom packs
+taptype clean --progress   # Also reset Dojo progress (~/.config/taptype/progress.json)
+taptype clean --all        # Remove cache + full ~/.config/taptype directory (progress + custom packs)
+taptype clean --dry-run    # Preview what would be removed without deleting anything
+```
+
+Already uninstalled `taptype`? Remove remaining user data and cache in one line:
+
+```bash
+rm -rf ~/.config/taptype ~/.cache/taptype
+```
+
+---
+
 ## Controls
 
 ### Main Menu
@@ -275,7 +306,9 @@ python main.py --version           # Print version
 
 ```text
 taptype/
-├── .github/workflows/ci.yml   # Cross-platform CI (Linux, macOS, Windows)
+├── .github/workflows/
+│   ├── ci.yml                 # Cross-platform CI (Linux, macOS, Windows)
+│   └── release.yml            # PyPI, GitHub Release, Homebrew & AUR automation
 ├── assets/
 │   ├── hero.svg               # Serika Dark README hero banner
 │   ├── menu-dojo.svg          # Launcher & borderless LEARN Dojo preview
@@ -299,9 +332,13 @@ taptype/
 │   ├── sound.py               # Polyphonic RAM mixer & platform audio backends
 │   ├── theme.py               # Serika Dark 256-color palette, finger & heatmap pairs
 │   └── words.py               # English pools & sequence generator (from JSON)
-├── tests/                     # Comprehensive unit, Dojo, progress, theme & CLI tests
+├── ├── tests/                     # Comprehensive unit, Dojo, progress, theme & CLI tests
 ├── CHANGELOG.md               # Release history
-├── Makefile                   # venv, dev, test, lint, typecheck, check, clean
+├── LICENSE                    # MIT License
+├── Makefile                   # venv, dev, test, lint, typecheck, check, clean, uninstall, purge
+├── PKGBUILD                   # Arch Linux AUR package recipe
+├── .SRCINFO                   # Arch Linux AUR metadata
+├── taptype.rb                 # Homebrew formula
 ├── main.py                    # Entry point (python main.py)
 └── pyproject.toml             # Package metadata & tool configuration
 ```

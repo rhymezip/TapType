@@ -158,6 +158,37 @@ python main.py --help              # Tüm seçenekleri ve kısayolları göster
 
 ---
 
+## Güncelleme, Kaldırma & Temizlik
+
+### Güncelleme veya Kaldırma
+
+| Yöntem | Güncelleme | Kaldırma |
+|---|---|---|
+| `uv tool` | `uv tool upgrade taptype` | `uv tool uninstall taptype` |
+| `pipx` | `pipx upgrade taptype` | `pipx uninstall taptype` |
+| `pip` | `pip install --upgrade taptype` | `pip uninstall taptype` |
+| Homebrew | `brew upgrade taptype` | `brew uninstall taptype && brew untap rhymezip/tap` |
+| Kaynaktan | `git pull && make venv` | `make uninstall` *(venv + önbellek)* veya `make purge` *(+ `~/.config/taptype`)* |
+
+### Önbellek ve Kullanıcı Verilerini Temizleme (`taptype clean`)
+
+Kaldırmadan **önce** önbelleği veya kullanıcı verilerini temizlemek için `taptype clean` komutunu kullanabilirsin:
+
+```bash
+taptype clean              # Çalışma zamanı ses önbelleğini ve geçici WAV dosyalarını (~/.cache/taptype) siler; ilerleme ve özel paketlere dokunmaz
+taptype clean --progress   # Dojo ilerleme kaydını da sıfırlar (~/.config/taptype/progress.json)
+taptype clean --all        # Önbelleği ve tüm ~/.config/taptype klasörünü (ilerleme + özel paketler) siler
+taptype clean --dry-run    # Hiçbir şey silmeden kaldırılacak dosyaları önizler
+```
+
+`taptype` zaten kaldırıldıysa kalan verileri tek satırda temizleyebilirsin:
+
+```bash
+rm -rf ~/.config/taptype ~/.cache/taptype
+```
+
+---
+
 ## Kontroller
 
 ### Ana Menü

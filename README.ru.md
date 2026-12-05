@@ -105,6 +105,37 @@ python main.py --help              # Справка и горячие клави
 
 ---
 
+## Обновление, удаление и очистка
+
+### Обновление и удаление
+
+| Способ | Обновление | Удаление |
+|---|---|---|
+| `uv tool` | `uv tool upgrade taptype` | `uv tool uninstall taptype` |
+| `pipx` | `pipx upgrade taptype` | `pipx uninstall taptype` |
+| `pip` | `pip install --upgrade taptype` | `pip uninstall taptype` |
+| Homebrew | `brew upgrade taptype` | `brew uninstall taptype && brew untap rhymezip/tap` |
+| Из исходников | `git pull && make venv` | `make uninstall` *(venv + кэш)* или `make purge` *(+ `~/.config/taptype`)* |
+
+### Очистка кэша и пользовательских данных (`taptype clean`)
+
+Выполните `taptype clean` **перед** удалением, чтобы аккуратно очистить кэш или данные пользователя:
+
+```bash
+taptype clean              # Удаляет кэш аудио и временные WAV-файлы (~/.cache/taptype), сохраняя прогресс и пользовательские пакеты
+taptype clean --progress   # Также сбрасывает прогресс Dojo (~/.config/taptype/progress.json)
+taptype clean --all        # Удаляет кэш и весь каталог ~/.config/taptype (прогресс + пользовательские пакеты)
+taptype clean --dry-run    # Показывает, что будет удалено, без фактического удаления
+```
+
+Если `taptype` уже удалён, оставшиеся данные и кэш можно удалить одной командой:
+
+```bash
+rm -rf ~/.config/taptype ~/.cache/taptype
+```
+
+---
+
 ## Лицензия
 
 - **Код** — [MIT License](LICENSE)

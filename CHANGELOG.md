@@ -14,13 +14,20 @@ All notable changes to `taptype` are documented in this file.
 - Console script entry point (taptype = taptype.cli:main) in pyproject.toml for direct CLI installation via pip, Homebrew, and AUR.
 - Homebrew formula (taptype.rb) and Arch Linux AUR packaging files (PKGBUILD and .SRCINFO) in the project root.
 - Automated GitHub Actions release workflow (.github/workflows/release.yml) for version verification, wheel/sdist builds, GitHub Releases, PyPI publishing (Trusted Publishing OIDC), Homebrew tap updates, and a ready-to-enable AUR publish job (disabled by default while AUR membership is pending).
+- `taptype clean` subcommand (`--dry-run`, `--progress`, `--all`) for cleaning runtime audio cache, Dojo progress, or full user data (`~/.config/taptype` and `~/.cache/taptype`).
 
 ### Changed
 - Updated .github/workflows/ci.yml with console script smoke checks and wheel/sdist build verification, and guarded Windows-only winsound calls in taptype/sound.py for clean cross-platform mypy checks.
 - Moved showcase SVG visuals and screenshots from docs/ into assets/ and updated image paths across README.md, README.tr.md, and README.ru.md.
 - Refactored taptype/words.py, taptype/modes.py, and taptype/dojo.py to load built-in content from taptype/data/ JSON packs while preserving existing public APIs.
 - Extracted shared curses/TUI utilities into taptype/ui_common.py and CLI argument/subcommand routing into taptype/cli.py.
+- Added complete Install, Upgrade, Uninstall, and Cleanup documentation across `README.md`, `README.tr.md`, and `README.ru.md`.
 - Cleaned up lint and import formatting across taptype/ and tests/ for zero ruff warnings.
+
+### Fixed
+- Wheel-safe bundled NK Cream audio lookup in `taptype/sound.py` with read-only cache fallback.
+- Strict pack ID and mode validation in `taptype/pack_builder.py`.
+- Locale initialization (`locale.setlocale`) before curses startup for reliable Unicode input.
 
 ### Removed
 - Removed the redundant taptype/code_words.py compatibility wrapper after migrating test references directly to taptype/modes.py and taptype/packs.py.
