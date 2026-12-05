@@ -824,6 +824,8 @@ def _pulse_play(path: str) -> bool:
 
 def _win_play(path: str) -> bool:
     """Play preloaded WAV bytes directly from RAM on Windows via SND_MEMORY."""
+    if sys.platform != "win32":
+        return False
     with _mixer_lock:
         wav_bytes = _wav_bytes_cache.get(path)
     if not wav_bytes:
