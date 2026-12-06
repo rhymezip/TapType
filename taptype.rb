@@ -33,7 +33,9 @@ class Taptype < Formula
     candidates.each do |exe|
       next unless File.executable?(exe)
       if Kernel.system(
-        exe, "-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)"
+        exe,
+        "-c",
+        "import sys, venv, ensurepip; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)",
       )
         return exe
       end
