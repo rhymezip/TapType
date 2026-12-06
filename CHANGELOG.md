@@ -2,6 +2,15 @@
 
 All notable changes to `taptype` are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Runtime Python version guard in taptype/__init__.py to fail cleanly on Python versions older than 3.8.
+
+### Changed
+- Updated Homebrew formula (taptype.rb) to auto-detect existing Python 3.8+ installations (find_python38_plus) before falling back to python@3.12.
+- Expanded GitHub Actions CI matrix (.github/workflows/ci.yml) and pyproject.toml classifiers to cover Python 3.10 through 3.14.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added
