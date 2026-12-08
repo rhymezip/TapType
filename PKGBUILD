@@ -1,6 +1,6 @@
 # Maintainer: taptype <https://github.com/rhymezip/TapType>
 pkgname=taptype
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="Terminal typing dojo (LEARN) & minimal speed test (PRACTICE) with zero runtime bloat"
 arch=('any')

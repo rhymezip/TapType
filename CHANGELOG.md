@@ -2,7 +2,7 @@
 
 All notable changes to `taptype` are documented in this file.
 
-## [Unreleased]
+## [1.2.1] - 2026-12-09
 
 ### Added
 - Runtime Python version guard in `taptype/__init__.py` to fail cleanly on Python versions older than 3.8.

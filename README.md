@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.2.0-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Version 1.2.0" />
+  <img src="https://img.shields.io/badge/version-1.2.1-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Version 1.2.1" />
   <img src="https://img.shields.io/badge/python-3.8%2B-323437?style=flat-square&labelColor=232528&color=7aa2f7" alt="Python 3.8+" />
   <img src="https://img.shields.io/badge/deps-zero%20(stdlib)-323437?style=flat-square&labelColor=232528&color=87af87" alt="Zero Dependencies" />
   <img src="https://img.shields.io/badge/modes-LEARN%20%C2%B7%20PRACTICE-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Modes: LEARN and PRACTICE" />
@@ -316,7 +316,7 @@ taptype/
 │   ├── screenshots/           # PRACTICE typing & results screenshots
 │   └── sounds/                # NK Cream mechanical switch WAVs + LICENSE
 ├── taptype/
-│   ├── __init__.py            # Package version (1.2.0)
+│   ├── __init__.py            # Package version (1.2.1)
 │   ├── __main__.py            # python -m taptype entry point
 │   ├── data/                  # Built-in JSON packs (practice/ & dojo/default.json)
 │   ├── app.py                 # Curses TUI PRACTICE loop & WPM graph

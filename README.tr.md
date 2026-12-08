@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.2.0-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Sürüm 1.2.0" />
+  <img src="https://img.shields.io/badge/version-1.2.1-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Sürüm 1.2.1" />
   <img src="https://img.shields.io/badge/python-3.8%2B-323437?style=flat-square&labelColor=232528&color=7aa2f7" alt="Python 3.8+" />
   <img src="https://img.shields.io/badge/ba%C4%9F%C4%B1ml%C4%B1l%C4%B1k-s%C4%B1f%C4%B1r%20(stdlib)-323437?style=flat-square&labelColor=232528&color=87af87" alt="Sıfır Bağımlılık" />
   <img src="https://img.shields.io/badge/modlar-LEARN%20%C2%B7%20PRACTICE-323437?style=flat-square&labelColor=232528&color=e2b714" alt="Modlar: LEARN ve PRACTICE" />
