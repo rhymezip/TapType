@@ -210,3 +210,43 @@ class SoundTests(unittest.TestCase):
             self.assertEqual(variants["key_0"], str(sounds_dir / "key_0.wav"))
             self.assertTrue(Path(variants["space"]).is_file())
             self.assertEqual(Path(variants["space"]).parent, cache_dir / "sounds")
+
+    def test_aq_play_falls_back_when_audioqueue_stalls(self) -> None:
+        from array import array
+
+        with patch.object(sound, "_aq_ready", True), patch.object(
+            sound, "_aq_last_cb_at", 1.0
+        ), patch.object(sound.time, "monotonic", return_value=10.0), patch.dict(
+            sound._pcm_cache, {"/tmp/fake.wav": array("h", [100, -100])}, clear=True
+        ):
+            ok = sound._aq_play("/tmp/fake.wav")
+            ready_after = sound._aq_ready
+
+        self.assertFalse(ok)
+        self.assertFalse(ready_after)
+
+    def test_aq_callback_streams_silence_without_pausing(self) -> None:
+        import ctypes
+        from unittest.mock import MagicMock
+
+        raw_buf = ctypes.create_string_buffer(sound._AQ_BYTES)
+        aq_buf = sound._AudioQueueBuffer()
+        aq_buf.mAudioDataBytesCapacity = sound._AQ_BYTES
+        aq_buf.mAudioData = ctypes.addressof(raw_buf)
+        buf_ptr = ctypes.pointer(aq_buf)
+
+        fake_at = MagicMock()
+        fake_at.AudioQueueEnqueueBuffer.return_value = 0
+
+        with patch.object(sound, "_aq_at", fake_at), patch.object(
+            sound, "_aq_ready", True
+        ), patch.object(sound, "_aq_paused", False), patch.object(
+            sound, "_aq_silent_blocks", 0
+        ), patch.object(sound, "_mixer_voices", []):
+            for _ in range(sound._AQ_IDLE_BLOCKS + 5):
+                sound._aq_callback(None, ctypes.c_void_p(1), buf_ptr)
+            paused_after = sound._aq_paused
+
+        self.assertFalse(paused_after)
+        self.assertEqual(fake_at.AudioQueueEnqueueBuffer.call_count, sound._AQ_IDLE_BLOCKS + 5)
+        fake_at.AudioQueuePause.assert_not_called()

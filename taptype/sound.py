@@ -34,6 +34,7 @@ _AQ_BYTES = _AQ_FRAMES * 2
 _AQ_BUFFERS = 3
 _AQ_MAX_VOICES = 8
 _AQ_IDLE_BLOCKS = 10
+_AQ_STALL_TIMEOUT_S = 0.5
 
 _state_lock = threading.Lock()
 _muted = False
@@ -55,6 +56,7 @@ _aq_inited = False
 _aq_ready = False
 _aq_paused = False
 _aq_silent_blocks = 0
+_aq_last_cb_at: float = 0.0
 _aq_thread: threading.Thread | None = None
 _aq_runloop: Any = None
 _aq_cf: Any = None
@@ -578,33 +580,37 @@ def _mixer_enqueue_voice(path: str) -> bool:
 
 
 def _aq_callback(_user_data: Any, aq: Any, buf_ptr: Any) -> None:
-    """CoreAudio AudioQueue output callback: mix active voices or pause when idle."""
-    global _aq_silent_blocks, _aq_paused
-    buf = buf_ptr.contents
-    data_ptr = buf.mAudioData
-    if not data_ptr:
-        return
+    """CoreAudio AudioQueue output callback: mix active voices or stream silence."""
+    global _aq_silent_blocks, _aq_last_cb_at, _aq_ready
+    try:
+        buf = buf_ptr.contents
+        data_ptr = buf.mAudioData
+        if not data_ptr:
+            return
 
-    raw = _mix_frames(_AQ_FRAMES)
-    should_pause = False
-    if raw is None:
-        ctypes.memset(data_ptr, 0, _AQ_BYTES)
-        with _mixer_lock:
-            _aq_silent_blocks += 1
-            if _aq_silent_blocks > _AQ_IDLE_BLOCKS and not _aq_paused and _aq_ready:
-                _aq_paused = True
-                should_pause = True
-    else:
-        ctypes.memmove(data_ptr, raw, _AQ_BYTES)
-        with _mixer_lock:
-            _aq_silent_blocks = 0
+        now = time.monotonic()
+        raw = _mix_frames(_AQ_FRAMES)
+        if raw is None:
+            ctypes.memset(data_ptr, 0, _AQ_BYTES)
+            with _mixer_lock:
+                _aq_silent_blocks += 1
+                _aq_last_cb_at = now
+        else:
+            ctypes.memmove(data_ptr, raw, _AQ_BYTES)
+            with _mixer_lock:
+                _aq_silent_blocks = 0
+                _aq_last_cb_at = now
 
-    buf.mAudioDataByteSize = _AQ_BYTES
-    at = _aq_at
-    if at is not None:
-        at.AudioQueueEnqueueBuffer(aq, buf_ptr, 0, None)
-        if should_pause:
-            at.AudioQueuePause(aq)
+        buf.mAudioDataByteSize = _AQ_BYTES
+        at = _aq_at
+        if at is not None:
+            status = at.AudioQueueEnqueueBuffer(aq, buf_ptr, 0, None)
+            if status != 0:
+                with _mixer_lock:
+                    _aq_ready = False
+    except Exception:
+        with _mixer_lock:
+            _aq_ready = False
 
 
 def _aq_init(paths: list[str]) -> bool:
@@ -631,7 +637,7 @@ def _aq_init(paths: list[str]) -> bool:
 
 def _aq_runloop_worker(ready_evt: threading.Event) -> None:
     """Own the CoreAudio AudioQueue and its CFRunLoop on a dedicated daemon thread."""
-    global _aq_ready, _aq_runloop, _aq_cf, _aq_at, _aq_ref, _aq_cb_ref
+    global _aq_ready, _aq_runloop, _aq_cf, _aq_at, _aq_ref, _aq_cb_ref, _aq_last_cb_at
     aq = ctypes.c_void_p(0)
     at = None
     try:
@@ -726,6 +732,7 @@ def _aq_runloop_worker(ready_evt: threading.Event) -> None:
             ready_evt.set()
             return
 
+        _aq_last_cb_at = time.monotonic()
         _aq_ready = True
         ready_evt.set()
         cf.CFRunLoopRun()
@@ -747,21 +754,18 @@ def _aq_runloop_worker(ready_evt: threading.Event) -> None:
 
 def _aq_play(path: str) -> bool:
     """Queue a preloaded PCM voice into the active AudioQueue mixer (<0.01ms)."""
-    global _aq_paused, _aq_silent_blocks
-    if not _aq_ready:
-        return False
+    global _aq_ready, _aq_silent_blocks
+    now = time.monotonic()
+    with _mixer_lock:
+        if not _aq_ready:
+            return False
+        if _aq_last_cb_at > 0.0 and now - _aq_last_cb_at > _AQ_STALL_TIMEOUT_S:
+            _aq_ready = False
+            return False
     if not _mixer_enqueue_voice(path):
         return False
-    resume_at = None
-    resume_aq = None
     with _mixer_lock:
         _aq_silent_blocks = 0
-        if _aq_paused and _aq_at is not None and _aq_ref is not None:
-            _aq_paused = False
-            resume_at = _aq_at
-            resume_aq = _aq_ref
-    if resume_at is not None and resume_aq is not None:
-        resume_at.AudioQueueStart(resume_aq, None)
     return True
 
 
@@ -1092,7 +1096,8 @@ def play_error(key: str | None = None) -> None:
 def shutdown() -> None:
     """Release audio resources and stop the background playback worker."""
     global _worker_thread, _last_click_at, _aq_inited, _aq_ready, _aq_paused
-    global _aq_silent_blocks, _aq_thread, _pulse_inited, _pulse_ready, _pulse_thread
+    global _aq_silent_blocks, _aq_last_cb_at, _aq_thread
+    global _pulse_inited, _pulse_ready, _pulse_thread
 
     with _state_lock:
         _last_click_at = 0.0
@@ -1102,6 +1107,7 @@ def shutdown() -> None:
         _aq_ready = False
         _aq_paused = False
         _aq_silent_blocks = 0
+        _aq_last_cb_at = 0.0
         _pulse_ready = False
         rl = _aq_runloop
         cf = _aq_cf
